@@ -20,13 +20,13 @@ export interface Player {
 export interface Change { id: number; field: 'name' | 'alliance' | 'kingdom'; old_value: string | null; new_value: string | null; observed_at: string }
 export interface Kingdom { languages: string[]; modules: { module: string; enabled: boolean }[]; alliances: Alliance[] }
 
-interface Result<T> { data: T | null; error: { message: string } | null }
-export async function ok<T>(request: PromiseLike<Result<T>>): Promise<T> {
+interface Result<T> { data: T; error: { message: string } | null }
+export async function ok<T>(request: PromiseLike<Result<T>>): Promise<NonNullable<T>> {
   const { data, error } = await request;
   if (error) throw new Error(error.message);
-  return data as T;
+  return data as NonNullable<T>;
 }
-export const rpc = <T = void>(name: string, args?: Record<string, unknown>) => ok<T>(db.rpc(name, args));
+export const rpc = <T = void>(name: string, args?: Record<string, unknown>) => ok(db.rpc(name, args)) as Promise<T>;
 
 export async function loadKingdom(): Promise<Kingdom> {
   const [kingdom, modules, alliances] = await Promise.all([
