@@ -1,0 +1,70 @@
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { errorKey, useT } from './i18n.tsx';
+
+export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
+  const [state, setState] = useState<{ data?: T; error?: unknown; loading: boolean }>({ loading: true });
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    let current = true;
+    setState((old) => ({ data: old.data, loading: true }));
+    load().then((data) => current && setState({ data, loading: false }), (error) => current && setState({ error, loading: false }));
+    return () => { current = false; };
+  }, [...deps, round]);
+  return { ...state, reload: useCallback(() => setRound((r) => r + 1), []) };
+}
+
+export function Loaded<T>({ from, children }: { from: ReturnType<typeof useLoad<T>>; children: (data: T) => ReactNode }) {
+  const { t } = useT();
+  if (from.error) return <div className="notice bad" role="alert">{t(errorKey(from.error))} <button onClick={from.reload}>{t('retry')}</button></div>;
+  if (from.data === undefined) return <p className="quiet" role="status">{t('loading')}</p>;
+  return <>{children(from.data)}</>;
+}
+
+// Runs one action at a time and keeps its outcome for display.
+export function useAction() {
+  const { t } = useT();
+  const [state, setState] = useState<{ busy: boolean; error?: string; done?: string }>({ busy: false });
+  const run = async (action: () => Promise<unknown>, done?: string) => {
+    setState({ busy: true });
+    try {
+      await action();
+      setState({ busy: false, done });
+    } catch (error) {
+      setState({ busy: false, error: t(errorKey(error)) });
+    }
+  };
+  const message = state.error ? <p className="notice bad" role="alert">{state.error}</p>
+    : state.done ? <p className="notice good" role="status">{state.done}</p> : null;
+  return { run, busy: state.busy, message };
+}
+
+export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
+}
+
+// Every alliance gets its own coat of arms, drawn from its exact tag. PxL and pxl therefore look different.
+// Heraldry pairs one metal with one colour, which also keeps the contrast high.
+const metals = ['#e9e4d4', '#e0a92e'];
+const colours = ['#1d4f7c', '#a62b2f', '#2c6b46', '#63397a', '#2b2f38'];
+const divisions = [
+  'M20 0h20v46H20z', 'M0 0h40v20H0z', 'M0 0h40L0 40z', 'M20 14 40 34v12H0V34z', 'M0 0h20v21H0zM20 21h20v25H20z',
+  'M13 0h14v46H13z', 'M0 14h40v13H0z', 'M0 0h9l31 31v11L0 4z', 'M15 0h10v15h15v10H25v21H15V25H0V15h15z',
+];
+export function Shield({ tag, size = 28 }: { tag: string; size?: number }) {
+  let hash = 2166136261;
+  for (const char of tag) hash = Math.imul(hash ^ char.codePointAt(0)!, 16777619) >>> 0;
+  hash = (hash ^ (hash >>> 15)) >>> 0;
+  const metal = metals[hash % 2]!, colour = colours[(hash >>> 3) % 5]!, division = divisions[(hash >>> 7) % 9]!;
+  const id = `shield-${[...tag].map((c) => c.codePointAt(0)!.toString(16)).join('-')}`;
+  const outline = 'M2 2h36v22c0 11-8 17-18 21C10 41 2 35 2 24z';
+  return (
+    <svg className="shield" width={size} height={size * 1.15} viewBox="0 0 40 46" aria-hidden="true">
+      <clipPath id={id}><path d={outline} /></clipPath>
+      <g clipPath={`url(#${id})`}><path d="M0 0h40v46H0z" fill={colour} /><path d={division} fill={metal} /></g>
+      <path d={outline} fill="none" stroke="var(--ink)" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+export const Tag = ({ tag }: { tag: string | null }) =>
+  tag ? <span className="tag"><Shield tag={tag} size={18} />{tag}</span> : <span className="quiet">–</span>;
