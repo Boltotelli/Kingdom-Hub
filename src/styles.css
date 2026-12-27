@@ -65,7 +65,7 @@ th[aria-sort] button { text-decoration: underline 3px var(--gold); }
 tbody tr:last-child td { border-bottom: 0; }
 table[aria-busy='true'] { opacity: .6; }
 .number { text-align: right; }
-.tag { display: inline-flex; align-items: center; gap: .45rem; }
+.tag { display: inline-flex; vertical-align: middle; align-items: center; gap: .45rem; }
 .actions { text-align: right; }
 .actions button { padding: .2rem .6rem; margin-left: .5rem; }
 .pager { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-top: 1rem; }
