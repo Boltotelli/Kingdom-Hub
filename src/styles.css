@@ -108,6 +108,23 @@ main { padding: 2.75rem clamp(1rem, 4vw, 3.75rem) 4.5rem; min-width: 0; width: 1
 .choice button[aria-pressed='true'] { color: var(--ink); font-weight: 550; }
 .choice .marker { position: absolute; inset: 3px auto 3px 3px; border-radius: 8px; background: var(--raise); box-shadow: var(--shadow); transition: transform 220ms var(--ease-in-out); }
 
+/* KvK center: our share of both kingdoms together grows from the left */
+.versus { list-style: none; margin: 0; padding: 0; }
+.versus li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .4rem .75rem; padding: .75rem 0; align-items: baseline; }
+.versus li > :nth-child(2) { color: var(--quiet); text-align: center; }
+.versus li > :nth-child(3) { text-align: right; }
+.versus .ahead { font-weight: 650; }
+.versus li > div { grid-column: 1 / -1; display: flex; gap: 3px; height: 8px; }
+.versus i { display: block; border-radius: 4px; background: var(--bar); flex: 1; }
+.versus i:first-child { flex: none; background: var(--gold); }
+.versus .sides { font-weight: 600; padding-top: 0; }
+.name { min-height: 0; padding: .1rem 0; background: none; box-shadow: none; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: .3em; }
+.details td { border-top: 0; padding-top: 0; white-space: normal; }
+.details .facts { margin: 0 0 .5rem; }
+/* The values stay in view while the table is moved sideways. */
+.rivals { container-type: inline-size; }
+.rivals .facts { position: sticky; left: .8rem; width: calc(100cqw - 1.6rem); }
+
 /* Who rules, and who follows */
 .line { list-style: none; margin: 0; padding: 0; max-width: 52rem; }
 .line li { position: relative; padding: 0 0 1.15rem 1.75rem; }
@@ -249,7 +266,7 @@ button.event { text-decoration: underline; text-decoration-color: var(--line); t
 
 @media (hover: hover) and (pointer: fine) {
   .rail nav a:hover, .drawer nav a:hover, .choice button:hover, button.plain:hover { color: var(--ink); }
-  button:not(.primary, .plain, .battle, .choice *, th *):enabled:hover { background: var(--line); }
+  button:not(.primary, .plain, .battle, .name, .choice *, th *):enabled:hover { background: var(--line); }
   h2 a:hover { text-decoration: underline; }
 }
 

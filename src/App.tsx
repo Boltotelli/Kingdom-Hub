@@ -15,7 +15,7 @@ import { KvkMinisters } from './pages/KvkMinisters.tsx';
 import { Laws } from './pages/Laws.tsx';
 import { Ministers } from './pages/Ministers.tsx';
 import { Redeemer } from './pages/Redeemer.tsx';
-import { Ranking } from './pages/Ranking.tsx';
+import { KvkCenter } from './pages/KvkCenter.tsx';
 import { AccountLink, SignIn } from './pages/SignIn.tsx';
 import { Player, Players } from './pages/Players.tsx';
 import { Alliances, Log, Modules, Sync } from './pages/Settings.tsx';
@@ -81,7 +81,7 @@ function Shell({ kingdom, reload, languages, language, choose }: ShellProps) {
     { path: 'kvk-ministers', label: 'mod_kvk_ministers', show: on('kvk_ministers') },
     { path: 'fdt', label: 'tyrant', show: on('fdt') },
     { path: 'castle', label: 'castle', show: on('castle') },
-    { path: 'ranking', label: 'kvkRanking', show: on('kvk_ranking') },
+    { path: 'kvk', label: 'kvkCenter', show: on('kvk_ranking') },
     { path: 'buildings', label: 'buildings', show: on('buildings') },
     { path: 'players', label: 'players', show: reads('players') },
     { path: 'redeemer', label: 'redeemer', show: reads('redeemer') },
@@ -105,7 +105,7 @@ function Shell({ kingdom, reload, languages, language, choose }: ShellProps) {
     if (open && page === 'kvk-ministers') return <KvkMinisters canRead={reads('kvk_ministers')} canWrite={writes('kvk_ministers')} admin={isAdmin} />;
     if (open && page === 'fdt') return <Fdt canRead={reads('fdt')} canWrite={writes('fdt')} admin={isAdmin} />;
     if (open && page === 'castle') return <Castle kingdom={kingdom} canWrite={writes('castle')} isSuper={isSuper} />;
-    if (open && page === 'ranking') return <Ranking canWrite={writes('kvk_ranking')} napTags={kingdom.alliances.filter((a) => a.is_nap && a.active).map((a) => a.tag)} />;
+    if (open && page === 'kvk') return <KvkCenter view={argument === 'ranking' ? 'ranking' : 'opponent'} canWrite={writes('kvk_ranking')} napTags={kingdom.alliances.filter((a) => a.is_nap && a.active).map((a) => a.tag)} />;
     if (open && page === 'buildings') return <Buildings kingdom={kingdom} canWrite={writes('buildings')} rankingOn={on('kvk_ranking')} />;
     if (waiting) return <p className="quiet" role="status">{t('loading')}</p>;
     if (page === 'login' && !signedIn) return <SignIn />;
@@ -131,7 +131,7 @@ function Shell({ kingdom, reload, languages, language, choose }: ShellProps) {
   const shown = pages.filter((p) => p.show);
   const intern = ['players', 'redeemer', 'sync', 'accounts', 'alliances', 'modules', 'discord', 'log'];
   // The bar on phones has room for three pages. The others are behind "More".
-  const first = ['', 'calendar', 'ranking'].filter((path) => shown.some((p) => p.path === path));
+  const first = ['', 'calendar', 'kvk'].filter((path) => shown.some((p) => p.path === path));
   const dock = [...first, ...shown.map((p) => p.path).filter((path) => !first.includes(path))].slice(0, 3);
   const link = ({ path, label }: (typeof pages)[number]) => (
     <a key={path} href={`#/${path}`} aria-current={page === path ? 'page' : undefined}><Icon name={path} />{t(label)}</a>

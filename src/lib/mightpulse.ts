@@ -112,3 +112,88 @@ export function parseKvkPoints(body: unknown, kingdom: number) {
   const updated = typeof body.updated_at === 'string' && !Number.isNaN(Date.parse(body.updated_at)) ? body.updated_at : null;
   return { season: { starts_at, opponent: count(body.opponent), updated_at: updated }, rows };
 }
+
+// Leaderboards of the game that say something about the strength of a player. Each one only lists the first 100.
+const STRENGTH_BOARDS = { troops: 9, heroes: 8, hero_gear: 13, governor_gear: 14, charms: 15, pets: 16, masters: 29, research: 11, mystic_trial: 20 } as const;
+export type Strength = keyof typeof STRENGTH_BOARDS;
+export const STRENGTHS = Object.keys(STRENGTH_BOARDS) as Strength[];
+const COMPARED = ['gov_power', 'troop_power', 'hero_total', 'kills', 'active_7d'] as const;
+export type Compared = 'points' | (typeof COMPARED)[number];
+
+export interface OpponentAlliance { tag: string; name: string | null; leader: string | null; members: number | null; power: number | null; kills: number | null; points: number | null }
+export interface OpponentPlayer {
+  uid: number; id: number | null; name: string; tag: string | null; power: number | null; kills: number | null; points: number | null;
+  town_center: number | null; last_active_at: string | null; strengths: Partial<Record<Strength, { value: number; rank: number }>>;
+}
+export interface Opponent {
+  kingdom_id: number; king_name: string | null; king_alliance: string | null; boards_at: string | null; points_at: string | null;
+  compare: { field: Compared; ours: number; theirs: number }[]; alliances: OpponentAlliance[]; players: OpponentPlayer[];
+}
+
+// The strongest alliances and players of the other kingdom. Own page and points are the answers the import has loaded anyway.
+export function parseOpponent(own: unknown, page: unknown, ranks: unknown, points: unknown, kingdom: number, prepStart: string): Opponent {
+  const matchup = isObject(own) && isObject(own.kvk_matchup) ? own.kvk_matchup : {};
+  const us = isObject(matchup.us) ? matchup.us : {};
+  const them = isObject(matchup.opponent) ? matchup.opponent : {};
+  const kid = count(them.kid);
+  if (!kid || !isObject(page) || page.kid !== kid || !Array.isArray(page.players)) throw new Error('Opponent has an unknown format');
+  if (!isObject(ranks) || ranks.kid !== kid || !isObject(ranks.boards)) throw new Error('Opponent leaderboards have an unknown format');
+  const { boards } = ranks;
+  const board = (type: number) => {
+    const found = boards[type];
+    return isObject(found) && Array.isArray(found.rows) ? found.rows.filter(isObject) : [];
+  };
+  const name = (value: unknown) => text(typeof value === 'string' ? value.replace(/\u00a0/g, ' ') : value);
+
+  // Before the preparation the source still shows the points of the last KvK.
+  const day = isObject(points) && Array.isArray(points.day_schedule) && isObject(points.day_schedule[0]) ? points.day_schedule[0] : {};
+  const begun = time(day.begin_ts);
+  const current = isObject(points) && points.kid === kingdom && points.opponent === kid && begun !== null && Date.parse(begun) === Date.parse(prepStart) && isObject(points.total);
+  const total = current ? (points.total as Json) : {};
+  const scores = (list: unknown) => (Array.isArray(list) ? list.filter(isObject) : []);
+  const sum = (side: number) => scores(total.alliance).filter((r) => r.kid === side).reduce((all, r) => all + (count(r.score) ?? 0), 0);
+
+  const kills = new Map(board(2).map((r) => [r.aid, count(r.score)]));
+  const collected = new Map(scores(total.alliance).filter((r) => r.kid === kid).map((r) => [r.aid, r]));
+  const alliances = board(1).filter((r) => text(r.abbr)).slice(0, 20).map((r) => ({
+    // After a renaming the points already carry the new tag, the leaderboard of the day still the old one.
+    tag: text(collected.get(r.aid)?.abbr) ?? text(r.abbr)!, name: name(r.name), leader: name(r.leader_name), members: count(r.member_count), power: count(r.score),
+    kills: kills.get(r.aid) ?? null, points: count(collected.get(r.aid)?.score),
+  }));
+  if (!alliances.length) throw new Error('Opponent has no alliances');
+
+  const players = new Map<number, OpponentPlayer>();
+  // The page knows the 200 strongest. Whoever collects many points without being one of them is added.
+  const personal = scores(total.personal).filter((r) => r.kid === kid);
+  for (const r of [...page.players.filter(isObject), ...personal]) {
+    const uid = count(r.uid);
+    if (!uid || players.has(uid)) continue;
+    players.set(uid, {
+      uid, id: count(r.fid), name: name(r.nick_name) ?? name(r.name) ?? String(uid), tag: text(r.alliance_abbr), power: count(r.power), kills: count(r.kills),
+      points: null, town_center: count(r.stove_lv), last_active_at: time(r.last_active_at), strengths: {},
+    });
+  }
+  for (const r of personal) players.get(r.uid as number)!.points = count(r.score);
+  for (const r of board(4)) {
+    const player = players.get(r.uid as number);
+    if (player) player.kills ??= count(r.score);
+  }
+  for (const key of STRENGTHS) {
+    for (const r of board(STRENGTH_BOARDS[key])) {
+      const [player, value, rank] = [players.get(r.uid as number), count(r.score), count(r.rank)];
+      if (player && value !== null && rank !== null) player.strengths[key] = { value, rank };
+    }
+  }
+
+  const compare: Opponent['compare'] = current ? [{ field: 'points', ours: sum(kingdom), theirs: sum(kid) }] : [];
+  for (const field of COMPARED) {
+    const [ours, theirs] = [count(us[field]), count(them[field])];
+    if (us.kid === kingdom && ours !== null && theirs !== null) compare.push({ field, ours, theirs });
+  }
+  const king = isObject(page.king) ? page.king : {};
+  return {
+    kingdom_id: kid, king_name: name(king.nick_name), king_alliance: text(king.alliance_abbr), boards_at: time(ranks.captured_at),
+    points_at: current && typeof points.updated_at === 'string' && !Number.isNaN(Date.parse(points.updated_at)) ? points.updated_at : null,
+    compare, alliances, players: [...players.values()],
+  };
+}

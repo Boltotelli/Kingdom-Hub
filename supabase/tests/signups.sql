@@ -42,7 +42,8 @@ select pg_temp.act('king');
 do $$ begin
   perform public.save_kvk_plan(1129, 1::smallint, '[{"slot":2,"player":1},{"slot":3,"player":2}]');
   perform public.save_kvk_plan(1129, 1::smallint, '[{"slot":2,"player":1},{"slot":5,"player":2},{"slot":6,"player":3}]');
-  perform public.set_kvk_minister_days(1129, '{1,2,4}');
+  perform public.set_kvk_minister_days(1129, (select jsonb_agg(jsonb_build_object('day', d, 'closes_at', date_trunc('day', now()) + (d + 2) * interval '1 day' - interval '12 hours')) from unnest('{1,2,4}'::int[]) d));
+  assert jsonb_array_length(public.kvk_minister_round(1129) -> 'days') = 3;
 end $$;
 select pg_temp.fails('select public.save_kvk_plan(1129, 1::smallint, ''[{"slot":2,"player":1},{"slot":3,"player":1}]'')', 'duplicate key');
 select pg_temp.fails('select public.save_kvk_plan(1129, 1::smallint, ''[{"slot":2,"player":4}]'')', 'player_not_here');
@@ -62,6 +63,22 @@ do $$ begin
   update public.kvk_seasons set starts_at = now() - interval '30 days'; assert private.kvk_round(1129) = now() + interval '26 days';
   update public.kvk_seasons set starts_at = date_trunc('day', now()) + interval '3 days';
 end $$;
+
+-- Admins move the closing time. The next round keeps the distance to the day.
+select pg_temp.act('king');
+do $$ declare s timestamptz := date_trunc('day', now()) + interval '3 days'; begin
+  perform public.set_kvk_minister_days(1129, jsonb_build_array(jsonb_build_object('day', 1, 'closes_at', s + interval '2 hours')));
+  assert public.kvk_minister_round(1129) -> 'days' = jsonb_build_array(jsonb_build_object('day', 1, 'closes_at', s + interval '2 hours'));
+end $$;
+select pg_temp.fails('select public.set_kvk_minister_days(1129, ''[]'')', 'days_missing');
+select pg_temp.fails('select public.set_kvk_minister_days(1129, jsonb_build_array(jsonb_build_object(''day'', 1, ''closes_at'', now() + interval ''9 days'')))', 'closing_out_of_range');
+select pg_temp.fails('select public.set_kvk_minister_days(1129, jsonb_build_array(jsonb_build_object(''day'', 1, ''closes_at'', now() - interval ''9 days'')))', 'closing_out_of_range');
+select pg_temp.act('reader'); select pg_temp.fails('select public.set_kvk_minister_days(1129, ''[]'')', 'not_allowed');
+reset role; update public.kvk_seasons set starts_at = now() - interval '1 hour';
+select pg_temp.act('anon'); select pg_temp.day1(1, '[1]');
+reset role; update public.kvk_seasons set starts_at = now() - interval '3 hours';
+select pg_temp.act('anon'); select pg_temp.fails('select pg_temp.day1(1, ''[1]'')', 'signup_closed');
+reset role; update public.kvk_seasons set starts_at = date_trunc('day', now()) + interval '3 days';
 
 -- Flamedragon Tyrant
 select pg_temp.act('king');

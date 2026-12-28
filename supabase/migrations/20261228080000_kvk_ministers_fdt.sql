@@ -12,9 +12,13 @@ $$;
 -- KvK ministers ---------------------------------------------------------------------
 -- Day 1 is for construction, day 2 for research, day 4 for training. Each has 48 slots of half an hour.
 
-create table public.kvk_minister_settings (
-  kingdom_id integer primary key references public.kingdoms,
-  days smallint[] not null default '{1,4}' check (days <@ '{1,2,4}'::smallint[] and cardinality(days) > 0)
+-- The days in the survey, and how long before its begin each one closes. A negative time closes after the begin.
+-- Without any row days 1 and 4 are in, and both close twelve hours before.
+create table public.kvk_minister_days (
+  kingdom_id integer not null references public.kingdoms,
+  day smallint not null check (day in (1, 2, 4)),
+  closes_before interval not null,
+  primary key (kingdom_id, day)
 );
 
 create table public.kvk_minister_signups (
@@ -53,11 +57,13 @@ create function private.kvk_round(p_kingdom integer) returns timestamptz languag
     (select max(starts_at) from public.kvk_seasons where kingdom_id = p_kingdom)) s) x
 $$;
 
--- Sign-ups open a week before the preparation. Each day closes twelve hours before it begins.
+-- Sign-ups open a week before the preparation.
 create function public.kvk_minister_round(p_kingdom integer) returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('round', r, 'opens_at', r - interval '7 days', 'days',
-    (select jsonb_agg(jsonb_build_object('day', d, 'closes_at', r + (d - 1) * interval '1 day' - interval '12 hours') order by d)
-     from unnest(coalesce((select days from public.kvk_minister_settings where kingdom_id = p_kingdom), '{1,4}')) d))
+    (select jsonb_agg(jsonb_build_object('day', d.day, 'closes_at', r + (d.day - 1) * interval '1 day' - d.closes_before) order by d.day)
+     from (select day, closes_before from public.kvk_minister_days where kingdom_id = p_kingdom
+       union all select v.day, interval '12 hours' from (values (1), (4)) v(day)
+       where not exists (select 1 from public.kvk_minister_days where kingdom_id = p_kingdom)) d))
   from private.kvk_round(p_kingdom) r where r is not null and private.module_enabled(p_kingdom, 'kvk_ministers')
 $$;
 
@@ -129,11 +135,21 @@ begin
   perform private.audit(p_kingdom, 'kvk_plan_saved', p_day::text, jsonb_build_object('slots', jsonb_array_length(p_plan)));
 end $$;
 
-create function public.set_kvk_minister_days(p_kingdom integer, p_days smallint[]) returns void
+-- [{"day": 1, "closes_at": "…"}, …] with the times of the current round. Later rounds keep the same distance to the day.
+create function public.set_kvk_minister_days(p_kingdom integer, p_days jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
+declare v_round timestamptz := private.kvk_round(p_kingdom);
 begin
-  perform private.require(private.can(p_kingdom, 'kvk_ministers', 'write') and private.is_kingdom_admin(p_kingdom));
-  insert into public.kvk_minister_settings values (p_kingdom, p_days) on conflict (kingdom_id) do update set days = excluded.days;
+  perform private.require(private.can(p_kingdom, 'kvk_ministers', 'write') and private.is_kingdom_admin(p_kingdom) and v_round is not null);
+  if jsonb_array_length(p_days) = 0 then raise exception 'days_missing' using errcode = '22023'; end if;
+  delete from public.kvk_minister_days where kingdom_id = p_kingdom;
+  insert into public.kvk_minister_days (kingdom_id, day, closes_before)
+  select p_kingdom, day, v_round + (day - 1) * interval '1 day' - closes_at from jsonb_to_recordset(p_days) x(day smallint, closes_at timestamptz);
+  if exists (select 1 from public.kvk_minister_days where kingdom_id = p_kingdom
+    and (closes_before < interval '-1 day' or closes_before > day * interval '1 day' + interval '6 days')) then
+    raise exception 'closing_out_of_range' using errcode = '22023';
+  end if;
+  perform private.audit(p_kingdom, 'kvk_days_saved', null, p_days);
 end $$;
 
 -- Flamedragon Tyrant ----------------------------------------------------------------
@@ -266,7 +282,7 @@ create trigger remove_banned_signups after insert or update on public.penalties 
 do $$
 declare t text;
 begin
-  foreach t in array array['kvk_minister_settings','kvk_minister_signups','kvk_minister_slots','fdt_events','fdt_signups','fdt_plans'] loop
+  foreach t in array array['kvk_minister_days','kvk_minister_signups','kvk_minister_slots','fdt_events','fdt_signups','fdt_plans'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
     execute format('grant all on public.%I to service_role', t);
@@ -281,12 +297,12 @@ create policy read_module on public.fdt_signups for select to authenticated usin
 create policy read_module on public.fdt_plans for select to authenticated using (private.can(private.fdt_kingdom(event_id), 'fdt', 'read'));
 
 revoke execute on function public.save_mystic_scores(integer, jsonb), private.kvk_round(integer), public.kvk_minister_round(integer), public.survey_player(integer, bigint),
-  public.save_kvk_signup(integer, bigint, jsonb), public.save_kvk_plan(integer, smallint, jsonb), public.set_kvk_minister_days(integer, smallint[]), private.fdt_kingdom(bigint),
+  public.save_kvk_signup(integer, bigint, jsonb), public.save_kvk_plan(integer, smallint, jsonb), public.set_kvk_minister_days(integer, jsonb), private.fdt_kingdom(bigint),
   public.save_fdt_event(integer, bigint, timestamptz, timestamptz), public.save_fdt_signup(bigint, bigint, jsonb), public.save_fdt_plan(bigint, jsonb, integer),
   public.publish_fdt_plan(bigint, boolean), private.remove_banned_signups() from public, anon, authenticated;
 grant execute on function public.save_mystic_scores(integer, jsonb) to service_role;
 grant execute on function private.fdt_kingdom(bigint) to authenticated;
 grant execute on function public.kvk_minister_round(integer), public.survey_player(integer, bigint), public.save_kvk_signup(integer, bigint, jsonb),
   public.save_fdt_signup(bigint, bigint, jsonb) to anon, authenticated;
-grant execute on function public.save_kvk_plan(integer, smallint, jsonb), public.set_kvk_minister_days(integer, smallint[]),
+grant execute on function public.save_kvk_plan(integer, smallint, jsonb), public.set_kvk_minister_days(integer, jsonb),
   public.save_fdt_event(integer, bigint, timestamptz, timestamptz), public.save_fdt_plan(bigint, jsonb, integer), public.publish_fdt_plan(bigint, boolean) to authenticated;

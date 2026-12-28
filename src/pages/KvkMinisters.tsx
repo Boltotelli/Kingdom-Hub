@@ -4,7 +4,7 @@ import { useT, type Key } from '../i18n.tsx';
 import { DAY } from '../lib/calendar.ts';
 import { BUILDINGS, constructionPoints, levelName, levelsFit, levelsFor } from '../lib/construction.ts';
 import { allocate, ranking, slotRanges, slotTime, type MinisterDay, type Place, type Ranked, type Signup } from '../lib/kvkministers.ts';
-import { Choice, downloadCsv, Field, Loaded, Tag, useAction, useLoad } from '../ui.tsx';
+import { Choice, downloadCsv, Field, fromInput, Loaded, Tag, TimeInput, useAction, useLoad } from '../ui.tsx';
 import { PlayerLookup, remember, remembered, type SurveyPlayer } from './Survey.tsx';
 
 interface Round { round: string; opens_at: string; days: { day: MinisterDay; closes_at: string }[] }
@@ -46,7 +46,7 @@ export function KvkMinisters({ canRead, canWrite, admin }: { canRead: boolean; c
             {current.length === 0 ? <p className="quiet">{t('noPlanYet')}</p> : <Schedule slots={current} start={start} />}
             {open.length > 0 && <><h2>{t('signUp')}</h2><SignupForm round={round} days={open.map((x) => x.day)} onSaved={load.reload} /></>}
             {canRead && <Planning key={round.round} signups={signups} slots={current} days={round.days.map((x) => x.day)} canWrite={canWrite} reload={load.reload} />}
-            {canWrite && admin && <Days days={round.days.map((x) => x.day)} reload={load.reload} />}
+            {canWrite && admin && <Days round={round} reload={load.reload} />}
             {past.length > 0 && <><h2>{t('pastPlans')}</h2>{past.map((r) => <details key={r}><summary>KvK {date(Date.parse(r))}</summary><Schedule slots={slots.filter((s) => s.round === r)} start={Date.parse(r)} /></details>)}</>}
           </>
         );
@@ -240,18 +240,30 @@ function DayPlan({ day, signups, published, canWrite, reload, action: { run, bus
   );
 }
 
-function Days({ days, reload }: { days: MinisterDay[]; reload: () => void }) {
+function Days({ round, reload }: { round: Round; reload: () => void }) {
   const { t } = useT();
   const { run, busy, message } = useAction();
+  const [chosen, setChosen] = useState(round.days.map((x) => x.day));
+  // A day that is not in the survey yet starts with the usual twelve hours.
+  const closing = (day: MinisterDay) => round.days.find((x) => x.day === day)?.closes_at ?? Date.parse(round.round) + (day - 1.5) * DAY;
   return (
     <form className="block" onSubmit={(event) => {
       event.preventDefault();
-      const chosen = new FormData(event.currentTarget).getAll('day').map(Number);
-      run(async () => { if (!chosen.length) throw new Error('days_missing'); await rpc('set_kvk_minister_days', { p_kingdom: KINGDOM, p_days: chosen }); reload(); }, t('saved'));
+      const data = new FormData(event.currentTarget);
+      run(async () => {
+        if (!chosen.length) throw new Error('days_missing');
+        await rpc('set_kvk_minister_days', { p_kingdom: KINGDOM, p_days: chosen.map((day) => ({ day, closes_at: fromInput(data.get(`close${day}`)) })) });
+        reload();
+      }, t('saved'));
     }}>
       <h3>{t('surveyDays')}</h3>
       <p className="quiet">{t('surveyDaysHint')}</p>
-      {ALL_DAYS.map((x) => <label key={x} className="check"><input type="checkbox" name="day" value={x} defaultChecked={days.includes(x)} />{t(`kvkDay_${x}`)}</label>)}
+      {ALL_DAYS.map((x) => (
+        <div key={x}>
+          <label className="check"><input type="checkbox" checked={chosen.includes(x)} onChange={(e) => setChosen(e.target.checked ? [...chosen, x] : chosen.filter((y) => y !== x))} />{t(`kvkDay_${x}`)}</label>
+          {chosen.includes(x) && <TimeInput name={`close${x}`} label={t('signupEnds')} value={closing(x)} required />}
+        </div>
+      ))}
       <button disabled={busy}>{t('save')}</button>
       {message}
     </form>
