@@ -119,7 +119,7 @@ function Shell({ kingdom, reload, languages, language, choose }: ShellProps) {
         if (page === 'players') return argument ? <Player id={Number(argument)} canWrite={writes('players')} /> : <Players />;
         if (page === 'redeemer') return <Redeemer me={me} kingdom={kingdom} canWrite={writes('redeemer')} />;
         if (page === 'sync') return <Sync canStart={writes('players')} />;
-        if (page === 'accounts') return <Accounts me={me} kingdom={kingdom} />;
+        if (page === 'accounts') return <Accounts id={argument} me={me} kingdom={kingdom} />;
         if (page === 'alliances') return <Alliances kingdom={kingdom} reload={reload} />;
         if (page === 'modules') return <Modules kingdom={kingdom} reload={reload} />;
         if (page === 'discord') return <Discord modules={kingdom.modules.filter((m) => m.enabled).map((m) => m.module)} />;
