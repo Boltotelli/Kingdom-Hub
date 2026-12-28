@@ -1,10 +1,14 @@
-// Imports alliance rosters, the king and the event dates from MightPulse. Started every 15 minutes by the database, or by hand.
+// Imports alliance rosters, the king, the event dates and transfers from MightPulse. Started every 15 minutes by the database, or by hand.
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
-import { parseAllianceList, parseEvents, parseKingdom, parseRoster } from '../../../src/lib/mightpulse.ts';
+import { parseAllianceList, parseEvents, parseKingdom, parsePlayerKingdom, parseRoster, parseTransferWindow } from '../../../src/lib/mightpulse.ts';
 
 const API = 'https://mightpulse.com/api';
 const ROSTERS_PER_RUN = 10; // About 100 alliances once a day plus five NAP alliances once an hour.
 const PAUSE_MS = 1500;
+// Questions about single players go to the official interface: 60 a minute and 5000 a day are free with a key.
+const PLAYER_API = 'https://api.mightpulse.com/v1/players';
+const PLAYERS_PER_RUN = 30;
+const PLAYER_PAUSE_MS = 1100;
 
 async function getJson(path: string) {
   const response = await fetch(`${API}/${path}`, {
@@ -61,6 +65,8 @@ async function importRosters(db: any, kingdom: number, runId: number) {
         const page = parseKingdom(await getJson(`kingdoms/${kingdom}`), kingdom);
         const events = parseEvents(await getJson(`kingdoms/${kingdom}/events`));
         await call('save_kingdom_info', { p_kingdom: kingdom, p_info: page, p_events: events });
+        const transfers = parseTransferWindow(await getJson('transfer-predictions'));
+        if (transfers) await call('save_transfer_window', { p_window: transfers });
       } catch (error) {
         result.error = `King and events: ${(error as Error).message}`;
       }
@@ -82,8 +88,36 @@ async function importRosters(db: any, kingdom: number, runId: number) {
         await call('roster_failed', { p_kingdom: kingdom, p_tag: tag, p_error: (error as Error).message });
       }
     }
+    try {
+      const players = await call('due_transfer_checks', { p_kingdom: kingdom, p_limit: PLAYERS_PER_RUN });
+      if (players.length) await checkTransfers(players, (rows) => call('save_transfer_checks', { p_kingdom: kingdom, p_rows: rows }));
+    } catch (error) {
+      result.error = `Transfers: ${(error as Error).message}`;
+    }
   } catch (error) {
     result.error = (error as Error).message;
   }
   await db.from('sync_runs').update({ ...result, finished_at: new Date().toISOString() }).eq('id', runId);
+}
+
+// Empty while no transfer window is open. Answers are saved even if a later question fails.
+async function checkTransfers(players: number[], save: (rows: object[]) => Promise<unknown>) {
+  const key = Deno.env.get('MIGHTPULSE_API_KEY');
+  if (!key) throw new Error('MIGHTPULSE_API_KEY is missing');
+  const rows: object[] = [];
+  try {
+    for (const [index, id] of players.entries()) {
+      if (index) await new Promise((resolve) => setTimeout(resolve, PLAYER_PAUSE_MS));
+      const response = await fetch(`${PLAYER_API}/${id}`, {
+        headers: { Accept: 'application/json', Authorization: `Bearer ${key}`, 'User-Agent': 'kingdom-hub/1' },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (response.status === 202) rows.push({ id, pending: true });
+      else if (response.status === 404) rows.push({ id });
+      else if (!response.ok) throw new Error(`MightPulse answered ${response.status}`);
+      else rows.push(parsePlayerKingdom(await response.json(), id));
+    }
+  } finally {
+    if (rows.length) await save(rows);
+  }
 }

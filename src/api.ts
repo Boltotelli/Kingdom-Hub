@@ -16,7 +16,7 @@ export interface Account {
 }
 export interface Player {
   id: number; name: string; power: number | null; alliance_tag: string | null; town_center: number | null;
-  last_active_at: string | null; power_changed_at: string | null; observed_at: string; note: string | null; left_kingdom_at: string | null;
+  last_active_at: string | null; power_changed_at: string | null; observed_at: string; note: string | null; left_kingdom_at: string | null; moved_to: number | null;
 }
 export interface Change { id: number; field: 'name' | 'alliance' | 'kingdom'; old_value: string | null; new_value: string | null; observed_at: string }
 export interface Kingdom { languages: string[]; announcement: string | null; discord_url: string | null; modules: { module: string; enabled: boolean }[]; alliances: Alliance[] }

@@ -68,3 +68,20 @@ export function parseEvents(body: unknown) {
   if (!events.length) throw new Error('Event list is empty');
   return events;
 }
+
+// The next or running transfer window. Null while the source only guesses the date.
+export function parseTransferWindow(body: unknown) {
+  if (!isObject(body) || !isObject(body.event)) throw new Error('Transfer window has an unknown format');
+  const { event } = body;
+  if (event.confirmed !== true) return null;
+  const row = { source_id: text(event.id), starts_at: time(event.start), invites_at: time(event.invites), opens_at: time(event.opens), ends_at: time(event.end) };
+  if (!row.source_id || !row.starts_at || !row.ends_at || row.starts_at >= row.ends_at) throw new Error('Transfer window has no dates');
+  return row;
+}
+
+export function parsePlayerKingdom(body: unknown, id: number) {
+  const player = isObject(body) ? (isObject(body.player) ? body.player : body) : {};
+  const answered = [isObject(body) ? body.governor_id : null, player.governor_id, player.fid].find((value) => value != null);
+  if (Number(answered) !== id) throw new Error('Profile belongs to another player');
+  return { id, kingdom_id: count(player.kid) || null, observed_at: time(player.detail_updated_at) ?? time(player.last_seen_at) };
+}

@@ -5,7 +5,7 @@ import { ACTIVE_DAYS, activity, lastSign, townCenter } from '../lib/players.ts';
 import { downloadCsv, Field, Loaded, Tag, useAction, useLoad } from '../ui.tsx';
 
 const PAGE = 50;
-const COLUMNS = 'id, name, power, alliance_tag, town_center, last_active_at, power_changed_at, observed_at, note, left_kingdom_at';
+const COLUMNS = 'id, name, power, alliance_tag, town_center, last_active_at, power_changed_at, observed_at, note, left_kingdom_at, moved_to';
 type Sort = 'name' | 'power' | 'alliance_tag' | 'town_center';
 interface Filter { text: string; alliance: string; activeOnly: boolean; sort: Sort; ascending: boolean }
 
@@ -136,7 +136,7 @@ export function Player({ id, canWrite }: { id: number; canWrite: boolean }) {
             <div><dt>{t('townCenter')}</dt><dd>{townCenter(player.town_center)}</dd></div>
             <div><dt>{t('lastSign')}</dt><dd>{lastSign(player) ? `${d(lastSign(player))}, ${t(activity(player)).toLowerCase()}` : t('unknown')}</dd></div>
           </dl>
-          {player.left_kingdom_at && <p className="notice bad">{t('leftSince', { date: d(player.left_kingdom_at) })}</p>}
+          {player.left_kingdom_at && <p className="notice bad">{player.moved_to ? t('movedTo', { date: d(player.left_kingdom_at), kingdom: player.moved_to }) : t('leftSince', { date: d(player.left_kingdom_at) })}</p>}
           {canWrite && (
             <p><button disabled={busy} onClick={() => run(async () => { await rpc('set_player_left', { p_player: id, p_left: !player.left_kingdom_at }); load.reload(); }, t('saved'))}>
               {t(player.left_kingdom_at ? 'markReturned' : 'markLeft')}</button> <small className="quiet">{t('leftHint')}</small></p>

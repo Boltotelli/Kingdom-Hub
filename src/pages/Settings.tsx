@@ -87,11 +87,13 @@ export function Sync({ canStart }: { canStart: boolean }) {
   const { t, n, d } = useT();
   const { run, busy, message } = useAction();
   const load = useLoad(async () => {
-    const [runs, rosters] = await Promise.all([
+    const [runs, rosters, windows] = await Promise.all([
       ok(db.from('sync_runs').select('*').eq('kingdom_id', KINGDOM).order('started_at', { ascending: false }).limit(10)),
       ok(db.from('roster_sources').select('*').eq('kingdom_id', KINGDOM).order('power', { ascending: false, nullsFirst: false })),
+      // A moved window gets a new entry, so the one seen last counts.
+      ok(db.from('transfer_windows').select('starts_at, ends_at').order('observed_at', { ascending: false }).limit(1)),
     ]);
-    return { runs, rosters };
+    return { runs, rosters, transfer: windows.find((w) => Date.parse(w.ends_at) > Date.now()) };
   }, []);
   return (
     <>
@@ -101,8 +103,9 @@ export function Sync({ canStart }: { canStart: boolean }) {
         {canStart && <button className="primary" disabled={busy} onClick={() => run(() => rpc('request_sync', { p_kingdom: KINGDOM }), t('syncStarted'))}>{t('startSync')}</button>}
       </div>
       {message}
-      <Loaded from={load}>{({ runs, rosters }) => (
+      <Loaded from={load}>{({ runs, rosters, transfer }) => (
         <>
+          {transfer && <p>{t('transferWindow', { from: d(transfer.starts_at), to: d(transfer.ends_at) })}</p>}
           <h2>{t('runs')}</h2>
           <div className="scroll"><table>
             <thead><tr><th>{t('started')}</th><th className="number">{t('rosters')}</th><th className="number">{t('failed')}</th><th className="number">{t('players')}</th><th>{t('problem')}</th></tr></thead>
