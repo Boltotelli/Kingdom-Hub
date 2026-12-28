@@ -1,7 +1,7 @@
-// Imports alliance rosters, the kings, KvK points, event dates and transfers from MightPulse. Started every 15 minutes by the database, or by hand.
+// Imports alliance rosters, the kings, KvK points, the KvK opponent, event dates and transfers from MightPulse. Started every 15 minutes by the database, or by hand.
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
 import {
-  parseAllianceList, parseEvents, parseKingdom, parseKvkPoints, parsePlayerKingdom, parseReigns, parseRoster, parseTransferWindow,
+  parseAllianceList, parseEvents, parseKingdom, parseKvkPoints, parseOpponent, parsePlayerKingdom, parseReigns, parseRoster, parseTransferWindow,
 } from '../../../src/lib/mightpulse.ts';
 
 const API = 'https://mightpulse.com/api';
@@ -70,10 +70,18 @@ async function importRosters(db: any, kingdom: number, runId: number) {
         await call('save_kingdom_info', { p_kingdom: kingdom, p_info: page, p_events: events });
         await call('start_kvk_season', { p_kingdom: kingdom });
         await call('save_reigns', { p_kingdom: kingdom, p_rows: parseReigns(body, kingdom) });
-        const kvk = parseKvkPoints(await getJson(`kvk/ranks/${kingdom}`), kingdom);
+        const points = await getJson(`kvk/ranks/${kingdom}`);
+        const kvk = parseKvkPoints(points, kingdom);
         await call('save_kvk_points', { p_kingdom: kingdom, p_season: kvk.season, p_rows: kvk.rows });
         const transfers = parseTransferWindow(await getJson('transfer-predictions'));
         if (transfers) await call('save_transfer_window', { p_window: transfers });
+        // The match stays on the page long after the KvK. Ten days cover the preparation and the battle.
+        const { kvk_opponent: opponent, kvk_prep_start: prepStart } = page;
+        if (opponent && prepStart && Date.now() < Date.parse(prepStart) + 10 * 86_400_000) {
+          const other = await getJson(`kingdoms/${opponent}`);
+          const ranks = await getJson(`kingdoms/${opponent}/ingame-ranks`);
+          await call('save_kvk_opponent', { p_kingdom: kingdom, p_starts_at: prepStart, p_data: parseOpponent(body, other, ranks, points, kingdom, prepStart) });
+        }
       } catch (error) {
         result.error = `King and events: ${(error as Error).message}`;
       }

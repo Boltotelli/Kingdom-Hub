@@ -68,6 +68,16 @@ do $$ begin
 end $$;
 select pg_temp.fails('select public.save_kvk_points(1129, ''{}'', ''[]'')', 'permission denied');
 
+-- Opponent: one snapshot per KvK, written by the import only.
+select pg_temp.fails('select public.save_kvk_opponent(1129, now(), ''{"kingdom_id":1}'')', 'permission denied');
+set local role service_role;
+do $$ begin
+  perform public.save_kvk_opponent(1129, '2026-12-28', '{"kingdom_id":1304,"players":[]}');
+  perform public.save_kvk_opponent(1129, '2026-12-28', '{"kingdom_id":1304,"players":[1]}');
+  assert (select array_agg(data -> 'players') from public.kvk_opponents) = array['[1]'::jsonb];
+end $$;
+select pg_temp.act('king');
+
 -- Buildings: one owner each, open ones may have several, unchanged ones keep their date.
 do $$ declare v_s bigint; v_f bigint; begin
   perform public.save_building(1129, null, '{"kind":"sanctuary","number":1,"open":false}');
@@ -85,9 +95,9 @@ end $$;
 select pg_temp.act('other-king');
 select pg_temp.fails('select public.assign_buildings(1129, ''[]'')', 'not_allowed');
 select pg_temp.act('anon');
-do $$ begin assert (select count(*) from public.allocations) = 3 and (select count(*) from public.kvk_results) = 6; end $$;
+do $$ begin assert (select count(*) from public.allocations) = 3 and (select count(*) from public.kvk_results) = 6 and (select count(*) from public.kvk_opponents) = 1; end $$;
 select pg_temp.fails('select public.dismiss_reign(1)', 'permission denied');
 reset role; update public.kingdom_modules set enabled = false where kingdom_id = 1129;
 select pg_temp.act('anon');
-do $$ begin assert not exists (select 1 from public.allocations) and not exists (select 1 from public.reigns) and not exists (select 1 from public.kvk_results); end $$;
+do $$ begin assert not exists (select 1 from public.allocations) and not exists (select 1 from public.reigns) and not exists (select 1 from public.kvk_results) and not exists (select 1 from public.kvk_opponents); end $$;
 rollback;
