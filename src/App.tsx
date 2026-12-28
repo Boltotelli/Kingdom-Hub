@@ -9,6 +9,7 @@ import { Castle } from './pages/Castle.tsx';
 import { Home } from './pages/Home.tsx';
 import { Laws } from './pages/Laws.tsx';
 import { Ministers } from './pages/Ministers.tsx';
+import { Redeemer } from './pages/Redeemer.tsx';
 import { Ranking } from './pages/Ranking.tsx';
 import { AccountLink, SignIn } from './pages/SignIn.tsx';
 import { Player, Players } from './pages/Players.tsx';
@@ -76,6 +77,7 @@ function Shell({ kingdom, reload, languages, language, choose }: ShellProps) {
     { path: 'ranking', label: 'kvkRanking', show: on('kvk_ranking') },
     { path: 'buildings', label: 'buildings', show: on('buildings') },
     { path: 'players', label: 'players', show: reads('players') },
+    { path: 'redeemer', label: 'redeemer', show: reads('redeemer') },
     { path: 'sync', label: 'sync', show: reads('players') },
     { path: 'accounts', label: 'accounts', show: isAdmin || me?.role === 'alliance_admin' },
     { path: 'alliances', label: 'alliances', show: isSuper },
@@ -105,6 +107,7 @@ function Shell({ kingdom, reload, languages, language, choose }: ShellProps) {
         if (!me) return <SignIn />;
         if (!open) return <p className="notice bad" role="alert">{t('notFound')}</p>;
         if (page === 'players') return argument ? <Player id={Number(argument)} canWrite={writes('players')} /> : <Players />;
+        if (page === 'redeemer') return <Redeemer me={me} kingdom={kingdom} canWrite={writes('redeemer')} />;
         if (page === 'sync') return <Sync canStart={writes('players')} />;
         if (page === 'accounts') return <Accounts me={me} kingdom={kingdom} />;
         if (page === 'alliances') return <Alliances kingdom={kingdom} reload={reload} />;

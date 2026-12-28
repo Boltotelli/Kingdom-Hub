@@ -4,7 +4,7 @@ import { dictionaries, languageNames, useT, type Key } from '../i18n.tsx';
 import { Field, Loaded, Tag, useAction, useLoad } from '../ui.tsx';
 
 interface Props { kingdom: Kingdom; reload: () => void }
-const BUILT = ['players', 'calendar', 'laws', 'bans', 'castle', 'kvk_ranking', 'buildings', 'event_ministers'];
+const BUILT = ['players', 'calendar', 'laws', 'bans', 'castle', 'kvk_ranking', 'buildings', 'event_ministers', 'redeemer'];
 
 export function Alliances({ kingdom, reload }: Props) {
   const { t } = useT();
