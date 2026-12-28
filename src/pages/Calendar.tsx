@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { KINGDOM, loadCalendar, rpc, type Kingdom, type Me } from '../api.ts';
 import { useT, type Key, type Translate } from '../i18n.tsx';
 import { conflicts, DAY, weekStart, type KingdomEvent, type Occurrence, type Series } from '../lib/calendar.ts';
-import { downloadCsv, Field, fromInput, Loaded, Shield, TimeInput, useAction, useLoad } from '../ui.tsx';
+import { downloadCsv, Field, fromInput, Loaded, TimeInput, useAction, useLoad } from '../ui.tsx';
 
 const KINDS = ['bear_trap', 'swordland', 'summit_league', 'tri_alliance', 'other'];
 const TURNS: Record<string, number> = { bear_trap: 2, swordland: 14, tri_alliance: 28 };
@@ -17,7 +17,7 @@ export function eventName(s: Series, t: Translate) {
 interface Props { me: Me | null; kingdom: Kingdom; canWrite: boolean }
 
 export function Calendar({ me, kingdom, canWrite }: Props) {
-  const { t, day, time } = useT();
+  const { t, day, time, weekday, dayNumber } = useT();
   const today = Math.floor(Date.now() / DAY) * DAY;
   const [monday, setMonday] = useState(() => weekStart(Date.now()));
   const [filter, setFilter] = useState('');
@@ -62,15 +62,17 @@ export function Calendar({ me, kingdom, canWrite }: Props) {
               save={(data) => act(() => rpc('save_event', { p_kingdom: KINGDOM, p_id: null, p_data: data }))} />}
             {open && open !== 'new' && <Details key={`${open.series.id}/${open.regular}`} o={open} me={me!} admin={admin} kingdom={kingdom} busy={busy} close={() => setOpen(null)} act={act} />}
             {spans.some((e) => e.expected) && <p className="quiet">{t('expectedHint')}</p>}
-            <Spans events={spans} monday={monday} />
-            <div className="week">{Array.from({ length: 7 }, (_, i) => monday + i * DAY).map((date) => (
-              <section key={date} className={date === today ? 'day today' : 'day'}>
+            <div className="panel schedule">
+            <div className="days" aria-hidden="true">{Array.from({ length: 7 }, (_, i) => monday + i * DAY).map((date) => <span key={date} className={date === today ? 'today' : undefined}>{weekday(date)}<b>{dayNumber(date)}</b></span>)}</div>
+            <Spans key={monday} events={spans} monday={monday} />
+            {shown.length === 0 && spans.length === 0 && <p className="quiet">{t('noEvents')}</p>}
+            {shown.length > 0 && <div className="week">{Array.from({ length: 7 }, (_, i) => monday + i * DAY).map((date) => (
+              <section key={date} className="day">
                 <h2>{day(date)}</h2>
                 <ul>{shown.filter((o) => Math.max(o.start, monday) >= date && Math.max(o.start, monday) < date + DAY).map((o) => {
-                  const tag = tagOf(o.series.alliance_id);
                   const body = (
                     <>
-                      <time>{time(o.start)}</time>{tag && <Shield tag={tag} size={18} />}
+                      <time>{time(o.start)}</time>
                       <span>{o.cancelled ? <s>{label(o)}</s> : label(o)}
                         {(o.cancelled || o.moved) && <small>{t(o.cancelled ? 'cancelled' : 'moved')}</small>}
                         {clashes.has(o) && <small className="bad">{t('overlaps', { names: clashes.get(o)!.map(label).join(', ') })}</small>}
@@ -80,9 +82,9 @@ export function Calendar({ me, kingdom, canWrite }: Props) {
                   const editable = mayEdit(o.series.alliance_id) && o.regular > Date.now();
                   return <li key={`${o.series.id}/${o.regular}`}>{editable ? <button className="event" onClick={() => { setOpen(o); scrollTo(0, 0); }}>{body}</button> : <div className="event">{body}</div>}</li>;
                 })}</ul>
-                {!shown.some((o) => Math.max(o.start, monday) >= date && Math.max(o.start, monday) < date + DAY) && <p className="quiet none">{t('noEvents')}</p>}
               </section>
-            ))}</div>
+            ))}</div>}
+            </div>
           </>
         );
       }}</Loaded>
@@ -90,16 +92,34 @@ export function Calendar({ me, kingdom, canWrite }: Props) {
   );
 }
 
-// Events of the whole kingdom usually last for days, so they lie across the week.
+// Events of the whole kingdom usually last for days, so they lie across the week. A click shows the exact times.
 function Spans({ events, monday }: { events: KingdomEvent[]; monday: number }) {
-  const { t, d, time } = useT();
+  const { t, d, time, weekday, dayNumber } = useT();
+  const [open, setOpen] = useState(false);
+  const [chosen, setChosen] = useState<KingdomEvent | null>(null);
   if (!events.length) return null;
+  const ends = (e: KingdomEvent) => {
+    const start = Date.parse(e.starts_at), last = Date.parse(e.ends_at) - 1;
+    return start % DAY ? `${weekday(start)} ${time(start)}` : t('until', { date: `${weekday(last)} ${dayNumber(last)}` });
+  };
   return (
-    <ul className="spans">{events.map((e) => {
-      const from = Math.max(0, Math.floor((Date.parse(e.starts_at) - monday) / DAY));
-      const to = Math.min(7, Math.ceil((Date.parse(e.ends_at) - monday) / DAY));
-      return <li key={`${e.name}/${e.starts_at}`} className={e.expected ? 'expected' : undefined} style={{ gridColumn: `${from + 1} / ${to + 1}` }} title={`${d(e.starts_at)} – ${d(e.ends_at)}`}>{Date.parse(e.starts_at) % DAY ? `${time(Date.parse(e.starts_at))} ` : ''}{e.name}{e.expected && ` (${t('expected')})`}<small>{d(e.starts_at)} – {d(e.ends_at)}</small></li>;
-    })}</ul>
+    <>
+      <ul className="spans">{events.map((e) => {
+        const from = Math.max(0, Math.floor((Date.parse(e.starts_at) - monday) / DAY));
+        const to = Math.min(7, Math.ceil((Date.parse(e.ends_at) - monday) / DAY));
+        const same = open && chosen?.name === e.name && chosen.starts_at === e.starts_at;
+        return (
+          <li key={`${e.name}/${e.starts_at}`} style={{ gridColumn: `${from + 1} / ${to + 1}` }}>
+            <button className={`span ${e.name.endsWith('Castle Battle') ? 'battle' : e.expected ? 'expected' : ''}`} aria-expanded={same} onClick={() => { setChosen(e); setOpen(!same); }}>
+              <span>{e.name}</span><small>{ends(e)}</small>
+            </button>
+          </li>
+        );
+      })}</ul>
+      <div className={open ? 'reveal open' : 'reveal'} aria-live="polite"><div>
+        {chosen && <p><strong>{chosen.name}</strong> <span>{d(chosen.starts_at)} – {d(chosen.ends_at)}</span>{chosen.expected && <span className="quiet"> ({t('expected')})</span>}</p>}
+      </div></div>
+    </>
   );
 }
 

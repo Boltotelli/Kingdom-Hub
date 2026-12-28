@@ -10,7 +10,7 @@ interface MemberRow { id: number; alliance_id: string; joined_at: string; left_a
 interface Plan { battle_at: string; note: string | null; alliances: { tag: string } }
 const KINDS: ReignKind[] = ['king', 'supreme_king', 'transfer_manager'];
 
-async function loadCastle() {
+export async function loadCastle() {
   const [reigns, members, plans, info] = await Promise.all([
     ok(db.from('reigns').select('id, kind, alliance_tag, holder_name, starts_at, status').eq('kingdom_id', KINGDOM).order('starts_at', { ascending: false })),
     ok(db.from('castle_members').select('id, alliance_id, joined_at, left_at, alliances(tag)').eq('kingdom_id', KINGDOM)),
@@ -84,24 +84,22 @@ export function Castle({ kingdom, canWrite, isSuper }: { kingdom: Kingdom; canWr
         const isIn = (id: string) => members.find((m) => m.alliance_id === id && !m.left_at);
         return (
           <>
-            {current && (
-              <section className="ruler">
-                <Tag tag={current.alliance_tag} /> <strong>{current.holder_name ?? '–'}</strong>
-                <span className="quiet">{t(`reign_${current.kind}`)}, {t('kingSince', { date: d(current.starts_at) })}</span>
-                {current.status === 'proposed' && <span className="quiet">({t('unconfirmed')})</span>}
-              </section>
-            )}
-            <h2>{t('nextTurns')}</h2>
-            {turns.length === 0 ? <p className="quiet">{t('noTurns')}</p> : (
-              <ol className="turns">{turns.map((turn) => (
+            <ol className="line">
+              {current && (
+                <li className="current">
+                  <strong>{current.holder_name ?? '–'}</strong> <Tag tag={current.alliance_tag} />
+                  <span className="quiet">{t(`reign_${current.kind}`)}, {t('kingSince', { date: d(current.starts_at) })}{current.status === 'proposed' && ` (${t('unconfirmed')})`}</span>
+                </li>
+              )}
+              {turns.map((turn) => (
                 <li key={turn.battle_at}>
                   <Tag tag={turn.planned ?? turn.proposal} />
-                  <span>{d(turn.battle_at)}, {t(`reign_${turn.kind}`)}</span>
-                  <span className="quiet">{turn.planned ? t('decided') : t('proposal')}{turn.note && `: ${turn.note}`}</span>
-                  {canWrite && <button onClick={() => setPlanning(turn)}>{t('edit')}</button>}
+                  {canWrite && <button onClick={() => { setPlanning(turn); scrollTo(0, 0); }}>{t('edit')}</button>}
+                  <span className="quiet">{d(turn.battle_at)}, {t(`reign_${turn.kind}`)}. {turn.planned ? t('decided') : t('proposal')}{turn.note && `: ${turn.note}`}</span>
                 </li>
-              ))}</ol>
-            )}
+              ))}
+            </ol>
+            {turns.length === 0 && <p className="quiet">{t('noTurns')}</p>}
             <h2>{t('fairness')}</h2>
             <p>{t('fairnessHint')}</p>
             {accounts.map(({ kind, shares }) => (
