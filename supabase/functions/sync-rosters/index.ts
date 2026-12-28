@@ -1,0 +1,77 @@
+// Imports alliance rosters from MightPulse. Started every 15 minutes by the database, or by hand.
+import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
+import { parseAllianceList, parseRoster } from '../../../src/lib/mightpulse.ts';
+
+const API = 'https://mightpulse.com/api';
+const ROSTERS_PER_RUN = 10; // About 100 alliances once a day plus five NAP alliances once an hour.
+const PAUSE_MS = 1500;
+
+async function getJson(path: string) {
+  const response = await fetch(`${API}/${path}`, {
+    headers: { Accept: 'application/json', 'User-Agent': 'kingdom-hub/1' },
+    signal: AbortSignal.timeout(40_000),
+  });
+  if (!response.ok) throw new Error(`MightPulse answered ${response.status}`);
+  return response.json();
+}
+
+Deno.serve(async (request) => {
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+    auth: { persistSession: false },
+  });
+  const allowed = await db.rpc('check_sync_secret', { p_secret: request.headers.get('x-sync-secret') ?? '' });
+  if (allowed.data !== true) return Response.json({ error: 'not_allowed' }, { status: 401 });
+  const { kingdom } = await request.json().catch(() => ({}));
+  if (!Number.isInteger(kingdom)) return Response.json({ error: 'kingdom_missing' }, { status: 400 });
+
+  const run = await db.from('sync_runs').insert({ kingdom_id: kingdom }).select('id').single();
+  if (run.error) return Response.json({ error: run.error.message }, { status: 500 });
+
+  // The caller only waits a few seconds, so the import continues after the answer.
+  EdgeRuntime.waitUntil(importRosters(db, kingdom, run.data.id));
+  return Response.json({ started: run.data.id }, { status: 202 });
+});
+
+// deno-lint-ignore no-explicit-any
+async function importRosters(db: any, kingdom: number, runId: number) {
+  const result = { rosters_ok: 0, rosters_failed: 0, players_seen: 0, error: null as string | null };
+  const call = async (name: string, args: Record<string, unknown>) => {
+    const { data, error } = await db.rpc(name, args);
+    if (error) throw new Error(error.message);
+    return data;
+  };
+  try {
+    // One call a day is enough: the source records this list once a day.
+    const newest = await db.from('sync_runs').select('id').eq('kingdom_id', kingdom)
+      .gte('started_at', new Date(new Date().setUTCHours(1, 0, 0, 0)).toISOString()).lt('id', runId).limit(1);
+    const known = await db.from('roster_sources').select('tag', { count: 'exact', head: true }).eq('kingdom_id', kingdom);
+    if (!newest.data?.length || (known.count ?? 0) < 20) {
+      try {
+        const rows = parseAllianceList(await getJson(`kingdoms/${kingdom}/ingame-ranks`));
+        await call('save_roster_sources', { p_kingdom: kingdom, p_rows: rows });
+      } catch (error) {
+        result.error = `Alliance list: ${(error as Error).message}`; // Known rosters are still imported.
+      }
+    }
+
+    const due = await call('due_rosters', { p_kingdom: kingdom, p_limit: ROSTERS_PER_RUN });
+    for (const [index, { tag, is_nap }] of due.entries()) {
+      if (index) await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
+      try {
+        const query = new URLSearchParams({ kid: String(kingdom), slug: tag });
+        if (is_nap) query.set('refresh', '1');
+        const roster = parseRoster(await getJson(`alliances/lookup?${query}`), kingdom, tag);
+        result.players_seen += await call('apply_roster', {
+          p_kingdom: kingdom, p_tag: tag, p_observed_at: roster.observedAt, p_expected: roster.expected, p_members: roster.members,
+        });
+        result.rosters_ok++;
+      } catch (error) {
+        result.rosters_failed++;
+        await call('roster_failed', { p_kingdom: kingdom, p_tag: tag, p_error: (error as Error).message });
+      }
+    }
+  } catch (error) {
+    result.error = (error as Error).message;
+  }
+  await db.from('sync_runs').update({ ...result, finished_at: new Date().toISOString() }).eq('id', runId);
+}
