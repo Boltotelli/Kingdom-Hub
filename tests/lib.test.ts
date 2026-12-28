@@ -14,7 +14,7 @@ test('a roster becomes rows', () => {
   const { observedAt, expected, members } = parseRoster(roster(), 1129, 'PxL');
   assert.equal(expected, 1);
   assert.equal(observedAt, new Date(1798300000_000).toISOString());
-  assert.deepEqual(members[0], { id: 7, name: 'Anna', power: 5, town_center: 30, last_active_at: observedAt, power_changed_at: null, kingdom_id: 1129 });
+  assert.deepEqual(members[0], { id: 7, name: 'Anna', power: 5, town_center: 30, mystic_score: null, last_active_at: observedAt, power_changed_at: null, kingdom_id: 1129 });
 });
 
 test('a roster of another alliance or kingdom is refused', () => {

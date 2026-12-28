@@ -1,6 +1,6 @@
 # Kingdom Hub
 
-Web app for the alliances of Kingshot Kingdom 1129. It contains accounts and rights, the player list with its automatic import, the overview page, the NAP laws, bans, the weekly calendar, the castle rotation, the KvK ranking, sanctuaries and fortresses, event ministers and gift codes.
+Web app for the alliances of Kingshot Kingdom 1129. It contains accounts and rights, the player list with its automatic import, the overview page, the NAP laws, bans, the weekly calendar, the castle rotation, the KvK ranking, sanctuaries and fortresses, event ministers, KvK ministers, the Flamedragon Tyrant and gift codes.
 
 ## How it works
 
@@ -17,6 +17,9 @@ Web app for the alliances of Kingshot Kingdom 1129. It contains accounts and rig
 - **Sanctuaries and fortresses**: the KvK ranking proposes who gets what, one after the other. Only a confirmed decision counts.
 - **Event ministers**: computed from the calendar with the priorities of the existing bot (`src/lib/ministers.ts`). Only the chosen people are stored. A NAP exclusion or minister ban removes them.
 - **Gift codes**: off until an admin starts them. Two switches, search and redeem. One job per player and code, one request every two seconds, five attempts at most. A roster older than 24 hours holds redeeming back. Needs the secret `gift_code_salt` in Supabase Vault. Only one redeemer may run for a kingdom at a time.
+- **KvK ministers**: a survey without an account, only with the player ID. It opens a week before the preparation and closes twelve hours before each day. The day with construction ranks by possible points (`src/lib/construction.ts`), the others by speedups, and the highest gets their earliest free half hour first, as in the survey of Kingdom 1044. Nothing is public until somebody publishes the plan. Old plans stay as the archive.
+- **Flamedragon Tyrant**: a sign-up without an account, and a planner for two legions of 60 with roles, leads, notes and pictures (`src/lib/fdt.ts`, `src/planimage.ts`). The draft saves by itself and is refused if somebody else saved first.
+- **Sign-ups** can be changed by anyone who knows the player ID, so answers are never handed out by ID. The form only remembers them on the same device.
 - **Discord**: a bot posts the NAP laws, new bans, the weekly calendar and the event ministers (`supabase/functions/discord-post`). A super admin sets the channel of each topic on the page Discord, and nothing is posted before that. Laws and ministers keep one message that is updated. A failed message is never repeated by itself. Needs the Edge Function secret `DISCORD_BOT_TOKEN` and the bot rights View Channel, Send Messages and Embed Links.
 
 | Role | Can do |

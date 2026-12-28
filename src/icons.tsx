@@ -5,6 +5,8 @@ const paths: Record<string, string> = {
   laws: 'M6 4h12v16H6zM9 9h6M9 13h6',
   bans: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM6.5 6.5l11 11',
   ministers: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 20c.6-4 3.3-5.5 7-5.5s6.4 1.5 7 5.5',
+  'kvk-ministers': 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 7.5V12l3 2',
+  fdt: 'M12 21c-4 0-6.5-2.6-6.5-6 0-4.5 5-6 4.5-12 4 1.5 8.5 6 8.5 11.5 0 4-2.5 6.5-6.5 6.5z',
   castle: 'M4 20V6h3v3h3V6h4v3h3V6h3v14zM10 20v-5h4v5',
   ranking: 'M5 20v-7M12 20V5M19 20v-11',
   buildings: 'M5 20V9l7-5 7 5v11zM5 13h14M12 13v7',

@@ -37,9 +37,9 @@ button:active, .button:active { transform: scale(.97); }
 button:disabled { opacity: .5; cursor: default; transform: none; }
 button.primary, .button.primary { background: var(--gold); color: var(--gold-ink); font-weight: 600; box-shadow: none; }
 button.plain { background: none; box-shadow: none; color: var(--quiet); }
-input:not([type='checkbox']), select, textarea { min-height: 2.6rem; padding: .5rem .75rem; border: 1px solid var(--line); background: var(--ground); min-width: 0; }
+input:not([type='checkbox'], [type='radio']), select, textarea { min-height: 2.6rem; padding: .5rem .75rem; border: 1px solid var(--line); background: var(--ground); min-width: 0; }
 .filters > input, .filters > select, .filters > .field > input { background: var(--panel); }
-input[type='checkbox'] { width: 1.15rem; height: 1.15rem; accent-color: var(--gold); }
+input:is([type='checkbox'], [type='radio']) { width: 1.15rem; height: 1.15rem; accent-color: var(--gold); }
 
 /* Frame */
 .shell { display: grid; grid-template-columns: 15rem minmax(0, 1fr); min-height: 100vh; }
@@ -324,4 +324,58 @@ button.event { text-decoration: underline; text-decoration-color: var(--line); t
   .greet .hero h1, .greet .countdown, .greet .campaign i, .bars i { animation-name: fade; }
   .marker, .bars i, .drawer, .drawer[open], button, .button { transition-duration: 1ms; }
   ::view-transition-new(root) { animation: fade 200ms ease; }
+}
+
+/* Sign-ups without an account */
+.survey { max-width: 52rem; display: grid; gap: 1rem; }
+.survey form { display: grid; gap: 1.25rem; justify-items: start; }
+.survey .lookup { max-width: 24rem; }
+.survey fieldset { padding: 1rem 1.25rem 1.25rem; background: var(--panel); border-color: transparent; border-radius: 16px; box-shadow: var(--shadow); gap: .9rem; min-width: 0; }
+.survey legend { float: left; padding: 0; font-size: 1.1rem; }
+.survey legend + * { clear: both; }
+.survey p { margin: 0; }
+.survey details .amounts { margin-top: .9rem; }
+.plain-list { list-style: none; padding: 0; }
+.amounts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .9rem 1.25rem; align-items: end; }
+.times { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.4rem, 1fr)); gap: .4rem; }
+.times label { cursor: pointer; }
+.times input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.times span { display: grid; place-items: center; min-height: 2.5rem; border-radius: 8px; background: var(--raise); box-shadow: inset 0 0 0 1px var(--line); transition: background-color 160ms ease; }
+.times input:checked + span { background: var(--gold); color: var(--gold-ink); font-weight: 600; box-shadow: none; }
+.times input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 2px; }
+.schedule { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 0 2rem; }
+.schedule h3 small { display: block; font-weight: 400; font-size: .9rem; }
+.schedule ol { list-style: none; margin: 0; padding: 0; }
+.schedule li { display: grid; grid-template-columns: 7rem 1fr auto; gap: .75rem; padding: .45rem 0; border-top: 1px solid var(--line); align-items: baseline; overflow-wrap: anywhere; }
+.schedule time { color: var(--quiet); }
+
+/* Planner for the Flamedragon Tyrant. Palace, Aerie and Pyro keep their colours everywhere, also in the pictures. */
+:root { --palace: #ef8a72; --aerie: #82b6ea; --pyro: #93d3ae; }
+:root[data-theme='light'] { --palace: #b3452b; --aerie: #2a6aa8; --pyro: #1f6140; }
+.planner { display: grid; gap: 1rem; margin-top: 1.25rem; }
+.planner > p, .planner .card p { margin: 0; }
+.planner textarea { width: 100%; }
+.planner-columns { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 1.75rem; align-items: start; }
+.planner-columns aside { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; }
+.planner aside .legions { grid-template-columns: 1fr; }
+.filter-chips, .card [role='group'] { display: flex; flex-wrap: wrap; gap: .45rem; }
+.filter-chips button, .card button { min-height: 2.2rem; padding: .2rem .8rem; }
+.filter-chips [aria-pressed='true'], .card [aria-pressed='true'] { background: var(--gold); color: var(--gold-ink); font-weight: 600; box-shadow: none; }
+.card { display: grid; gap: .7rem; padding: .9rem 1.1rem; margin-bottom: .75rem; background: var(--panel); border-radius: 14px; box-shadow: var(--shadow); content-visibility: auto; contain-intrinsic-size: auto 11rem; }
+.card .palace[aria-pressed='true'] { background: var(--palace); }
+.card .aerie[aria-pressed='true'] { background: var(--aerie); }
+.card .captain[aria-pressed='true'], .card .squad[aria-pressed='true'] { background: var(--pyro); }
+:root[data-theme='light'] .card :is(.palace, .aerie, .captain, .squad)[aria-pressed='true'] { color: #fff; }
+.legions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1.25rem 2rem; align-items: start; }
+.legions > section { background: var(--panel); border-radius: 16px; box-shadow: var(--shadow); padding: 1rem 1.25rem; min-width: 0; overflow-wrap: anywhere; }
+.legions h3, .legions h4 { margin: 0 0 .5rem; }
+.legions h4 { color: var(--team); }
+.team { padding: .6rem 0; }
+.team.palace { --team: var(--palace); } .team.aerie { --team: var(--aerie); } .team.pyro { --team: var(--pyro); }
+.team ol { margin: .2rem 0 .8rem; padding-left: 1.9rem; }
+.voice { display: inline-block; width: .5rem; height: .5rem; margin-left: .4rem; border-radius: 50%; background: var(--good); vertical-align: middle; }
+.notes { white-space: pre-wrap; margin: 0; }
+@media (max-width: 960px) {
+  .planner-columns { grid-template-columns: minmax(0, 1fr); }
+  .planner-columns aside { position: static; max-height: none; }
 }

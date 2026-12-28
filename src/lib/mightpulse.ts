@@ -33,6 +33,7 @@ export function parseRoster(body: unknown, kingdom: number, tag: string) {
     name: String(member.nick_name ?? '').trim(),
     power: count(member.power),
     town_center: count(member.stove_lv),
+    mystic_score: count(member.mystic_trial),
     last_active_at: time(member.last_active_at),
     power_changed_at: time(member.power_update_time),
     kingdom_id: member.kid,
