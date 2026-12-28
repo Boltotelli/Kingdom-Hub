@@ -6,6 +6,7 @@ import { Bans } from './pages/Bans.tsx';
 import { Buildings } from './pages/Buildings.tsx';
 import { Calendar } from './pages/Calendar.tsx';
 import { Castle } from './pages/Castle.tsx';
+import { Discord } from './pages/Discord.tsx';
 import { Home } from './pages/Home.tsx';
 import { Laws } from './pages/Laws.tsx';
 import { Ministers } from './pages/Ministers.tsx';
@@ -82,6 +83,7 @@ function Shell({ kingdom, reload, languages, language, choose }: ShellProps) {
     { path: 'accounts', label: 'accounts', show: isAdmin || me?.role === 'alliance_admin' },
     { path: 'alliances', label: 'alliances', show: isSuper },
     { path: 'modules', label: 'modules', show: isSuper },
+    { path: 'discord', label: 'discord', show: isSuper },
     { path: 'log', label: 'log', show: isAdmin },
   ];
   const open = pages.find((p) => p.path === page)?.show;
@@ -112,6 +114,7 @@ function Shell({ kingdom, reload, languages, language, choose }: ShellProps) {
         if (page === 'accounts') return <Accounts me={me} kingdom={kingdom} />;
         if (page === 'alliances') return <Alliances kingdom={kingdom} reload={reload} />;
         if (page === 'modules') return <Modules kingdom={kingdom} reload={reload} />;
+        if (page === 'discord') return <Discord modules={kingdom.modules.filter((m) => m.enabled).map((m) => m.module)} />;
         return <Log />;
       }}</Loaded>
     );

@@ -17,6 +17,7 @@ Web app for the alliances of Kingshot Kingdom 1129. It contains accounts and rig
 - **Sanctuaries and fortresses**: the KvK ranking proposes who gets what, one after the other. Only a confirmed decision counts.
 - **Event ministers**: computed from the calendar with the priorities of the existing bot (`src/lib/ministers.ts`). Only the chosen people are stored. A NAP exclusion or minister ban removes them.
 - **Gift codes**: off until an admin starts them. Two switches, search and redeem. One job per player and code, one request every two seconds, five attempts at most. A roster older than 24 hours holds redeeming back. Needs the secret `gift_code_salt` in Supabase Vault. Only one redeemer may run for a kingdom at a time.
+- **Discord**: a bot posts the NAP laws, new bans, the weekly calendar and the event ministers (`supabase/functions/discord-post`). A super admin sets the channel of each topic on the page Discord, and nothing is posted before that. Laws and ministers keep one message that is updated. A failed message is never repeated by itself. Needs the Edge Function secret `DISCORD_BOT_TOKEN` and the bot rights View Channel, Send Messages and Embed Links.
 
 | Role | Can do |
 | --- | --- |
