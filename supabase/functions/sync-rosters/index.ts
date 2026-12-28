@@ -1,6 +1,6 @@
-// Imports alliance rosters from MightPulse. Started every 15 minutes by the database, or by hand.
+// Imports alliance rosters, the king and the event dates from MightPulse. Started every 15 minutes by the database, or by hand.
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
-import { parseAllianceList, parseRoster } from '../../../src/lib/mightpulse.ts';
+import { parseAllianceList, parseEvents, parseKingdom, parseRoster } from '../../../src/lib/mightpulse.ts';
 
 const API = 'https://mightpulse.com/api';
 const ROSTERS_PER_RUN = 10; // About 100 alliances once a day plus five NAP alliances once an hour.
@@ -51,6 +51,18 @@ async function importRosters(db: any, kingdom: number, runId: number) {
         await call('save_roster_sources', { p_kingdom: kingdom, p_rows: rows });
       } catch (error) {
         result.error = `Alliance list: ${(error as Error).message}`; // Known rosters are still imported.
+      }
+    }
+
+    // King and events once an hour. A failure here never stops the rosters.
+    const info = await db.from('kingdom_info').select('observed_at').eq('kingdom_id', kingdom).maybeSingle();
+    if (!info.data || Date.parse(info.data.observed_at) < Date.now() - 55 * 60_000) {
+      try {
+        const page = parseKingdom(await getJson(`kingdoms/${kingdom}`), kingdom);
+        const events = parseEvents(await getJson(`kingdoms/${kingdom}/events`));
+        await call('save_kingdom_info', { p_kingdom: kingdom, p_info: page, p_events: events });
+      } catch (error) {
+        result.error = `King and events: ${(error as Error).message}`;
       }
     }
 

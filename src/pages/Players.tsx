@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 import { db, KINGDOM, ok, rpc, type Change, type Player as Row } from '../api.ts';
 import { useT } from '../i18n.tsx';
-import { toCsv } from '../lib/csv.ts';
 import { ACTIVE_DAYS, activity, lastSign, townCenter } from '../lib/players.ts';
-import { Field, Loaded, Tag, useAction, useLoad } from '../ui.tsx';
+import { downloadCsv, Field, Loaded, Tag, useAction, useLoad } from '../ui.tsx';
 
 const PAGE = 50;
-const COLUMNS = 'id, name, power, alliance_tag, town_center, last_active_at, power_changed_at, observed_at, note';
+const COLUMNS = 'id, name, power, alliance_tag, town_center, last_active_at, power_changed_at, observed_at, note, left_kingdom_at';
 type Sort = 'name' | 'power' | 'alliance_tag' | 'town_center';
 interface Filter { text: string; alliance: string; activeOnly: boolean; sort: Sort; ascending: boolean }
 
@@ -56,15 +55,10 @@ export function Players() {
       rows.push(...part);
       if (part.length < 1000) break;
     }
-    const csv = toCsv([
+    downloadCsv(`players-${KINGDOM}-${new Date().toISOString().slice(0, 10)}`, [
       ['Player ID', 'Name', 'Alliance', 'Power', 'Town Center', 'Last sign of activity (UTC)', 'Note'],
       ...rows.map((p) => [p.id, p.name, p.alliance_tag, p.power, townCenter(p.town_center), lastSign(p), p.note]),
     ]);
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-    link.download = `players-${KINGDOM}-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   });
 
   const heading = (sort: Sort, label: string, number = false) => (
@@ -142,6 +136,11 @@ export function Player({ id, canWrite }: { id: number; canWrite: boolean }) {
             <div><dt>{t('townCenter')}</dt><dd>{townCenter(player.town_center)}</dd></div>
             <div><dt>{t('lastSign')}</dt><dd>{lastSign(player) ? `${d(lastSign(player))}, ${t(activity(player)).toLowerCase()}` : t('unknown')}</dd></div>
           </dl>
+          {player.left_kingdom_at && <p className="notice bad">{t('leftSince', { date: d(player.left_kingdom_at) })}</p>}
+          {canWrite && (
+            <p><button disabled={busy} onClick={() => run(async () => { await rpc('set_player_left', { p_player: id, p_left: !player.left_kingdom_at }); load.reload(); }, t('saved'))}>
+              {t(player.left_kingdom_at ? 'markReturned' : 'markLeft')}</button> <small className="quiet">{t('leftHint')}</small></p>
+          )}
           {(canWrite || player.note) && (
             <form className="block" onSubmit={(event) => {
               event.preventDefault();

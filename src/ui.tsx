@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { errorKey, useT } from './i18n.tsx';
+import { toCsv, type Cell } from './lib/csv.ts';
 
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
   const [state, setState] = useState<{ data?: T; error?: unknown; loading: boolean }>({ loading: true });
@@ -68,3 +69,19 @@ export function Shield({ tag, size = 28 }: { tag: string; size?: number }) {
 
 export const Tag = ({ tag }: { tag: string | null }) =>
   tag ? <span className="tag"><Shield tag={tag} size={18} />{tag}</span> : <span className="quiet">–</span>;
+
+export function downloadCsv(name: string, rows: Cell[][]) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([toCsv(rows)], { type: 'text/csv' }));
+  link.download = `${name}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+// Form fields hold game time, which is UTC, never the time zone of the device.
+export const toInput = (iso: string | number | null) => (iso === null ? '' : new Date(iso).toISOString().slice(0, 16));
+export const fromInput = (value: FormDataEntryValue | null) => (value ? `${value}:00Z` : null);
+
+export function TimeInput({ name, value, required, label }: { name: string; value: string | number | null; required?: boolean; label: string }) {
+  return <Field label={`${label} (UTC)`}><input type="datetime-local" name={name} defaultValue={toInput(value)} required={required} /></Field>;
+}

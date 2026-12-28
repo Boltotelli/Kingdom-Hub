@@ -39,3 +39,32 @@ export function parseRoster(body: unknown, kingdom: number, tag: string) {
   }));
   return { observedAt, expected: count(alliance.count) ?? count(body.member_count), members };
 }
+
+const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null);
+
+export function parseKingdom(body: unknown, kingdom: number) {
+  if (!isObject(body) || body.kid !== kingdom) throw new Error('Kingdom has an unknown format');
+  const king = isObject(body.king) ? body.king : {};
+  const reigns = isObject(body.throne) && Array.isArray(body.throne.kings) ? body.throne.kings.filter(isObject) : [];
+  const matchup = isObject(body.kvk_matchup) ? body.kvk_matchup : {};
+  const start = typeof matchup.war_start === 'string' && /^\d{4}-\d\d-\d\d$/.test(matchup.war_start) ? matchup.war_start : null;
+  return {
+    king_name: text(king.nick_name),
+    king_alliance: text(king.alliance_abbr),
+    king_role: text(king.role),
+    king_since: time(reigns.find((reign) => reign.uid === king.uid)?.appointed_at),
+    kvk_opponent: isObject(matchup.opponent) ? count(matchup.opponent.kid) : null,
+    kvk_prep_start: start && `${start}T00:00:00Z`,
+  };
+}
+
+// Only real events: the other categories are shop offers and seasonal bonuses.
+export function parseEvents(body: unknown) {
+  if (!isObject(body) || !Array.isArray(body.categories)) throw new Error('Events have an unknown format');
+  const events = body.categories.filter(isObject).filter((c) => c.name === 'Events')
+    .flatMap((c) => (Array.isArray(c.events) ? c.events.filter(isObject) : []))
+    .map((e) => ({ source_id: count(e.id), name: text(e.name), starts_at: time(e.begin_ts), ends_at: time(e.end_ts) }))
+    .filter((e) => e.source_id !== null && e.name && e.starts_at && e.ends_at && e.starts_at < e.ends_at);
+  if (!events.length) throw new Error('Event list is empty');
+  return events;
+}
