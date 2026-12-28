@@ -1,9 +1,11 @@
 // Writes the English messages of the Discord bot. Each result is the body of one message.
 import { DAY, type KingdomEvent, type Occurrence, type Series } from './calendar.ts';
+import { slotTime, type MinisterDay } from './kvkministers.ts';
 import { ROLES, type Role } from './ministers.ts';
 
 interface Embed { title?: string; description: string; color: number }
-export interface Message { embeds: Embed[]; allowed_mentions: { parse: [] } }
+export interface Component { type: number; [key: string]: unknown }
+export interface Message { embeds: Embed[]; components?: Component[]; allowed_mentions: { parse: [] } }
 const BLUE = 0x173f66, RED = 0xa3312a, GOLD = 0xd9a227;
 
 // Names and texts come from players. They must neither format the message nor open links. Mentions are switched off as well.
@@ -94,4 +96,42 @@ export function ministersMessage(plan: Map<Occurrence, Role[]>, entries: Ministe
     title: day(d * DAY), color: BLUE, description: items.filter((i) => Math.floor(i.at / DAY) === d).map((i) => i.text).join('\n'),
   }));
   return message([{ title: 'Event ministers, all times in UTC', description: days.length ? 'The next seven days. This message updates itself.' : 'No event needs ministers in the next seven days.', color: GOLD }, ...days]);
+}
+
+// Sign-ups -------------------------------------------------------------------------------
+
+export const SIGNUP_BUTTON = 'signup';
+export const DAY_NAMES: Record<MinisterDay, string> = { 1: 'Monday, construction', 2: 'Tuesday, research', 4: 'Thursday, training' };
+// Colours: 1 blue, 2 grey, 4 red.
+export const button = (custom_id: string, label: string, style: 1 | 2 | 4): Component => ({ type: 2, custom_id, label, style });
+// Everybody sees this in their own time zone.
+const local = (time: number, style: 't' | 'R') => `<t:${Math.floor(time / 1000)}:${style}>`;
+const moment = (iso: string) => `${date(new Date(iso).toISOString())} (${local(Date.parse(iso), 'R')})`;
+
+function signupMessage(title: string, lines: string[], open: boolean, id: string): Message {
+  return { ...message([{ title, description: lines.join('\n\n'), color: open ? GOLD : BLUE }]), components: open ? [{ type: 1, components: [button(`${SIGNUP_BUTTON}|${id}`, 'Sign up', 1)] }] : [] };
+}
+const HOW = 'Press the button and enter your player ID. You can change your answers there until the sign-up closes. Only you can see them.';
+
+export function kvkSignupMessage(kingdom: number, key: string, days: { day: MinisterDay; closes_at: string }[], now: number): Message {
+  const open = days.some((d) => Date.parse(d.closes_at) > now);
+  const list = days.map((d) => `**${DAY_NAMES[d.day]}**: ${Date.parse(d.closes_at) > now ? `open until ${moment(d.closes_at)}` : 'closed'}`).join('\n');
+  return signupMessage('KvK ministers: sign-up', [`Preparation from ${day(Date.parse(`${key}T00:00:00Z`))}. Everybody gets at most half an hour on each day.`, list, open ? HOW : 'The sign-up is closed.'], open, `kvk_signup|${kingdom}|${key}`);
+}
+
+// Without an event it was deleted.
+export function fdtSignupMessage(kingdom: number, event: { id: number; starts_at: string; closes_at: string } | null, now: number): Message {
+  if (!event) return signupMessage('Flamedragon Tyrant', ['This date was cancelled.'], false, '');
+  const open = Date.parse(event.closes_at) > now;
+  return signupMessage('Flamedragon Tyrant: sign-up', [`Begins on ${moment(event.starts_at)}.`, open ? `Sign-up open until ${moment(event.closes_at)}.` : 'The sign-up is closed.', ...(open ? [HOW] : [])], open, `fdt_signup|${kingdom}|${event.id}`);
+}
+
+// The published times of one alliance on one day, and who of them signed up without getting one.
+export function ministerTimesMessage(tag: string, round: string, ministerDay: MinisterDay, slots: { slot: number; player_name: string }[], waiting: string[]): Message {
+  const start = Date.parse(`${round}T00:00:00Z`) + (ministerDay - 1) * DAY;
+  const lines = [...slots].sort((a, b) => a.slot - b.slot).map((s) => `${slotTime(s.slot)} to ${s.slot === 47 ? '24:00' : slotTime(s.slot + 1)} UTC (${local(start + s.slot * DAY / 48, 't')}): **${plain(s.player_name)}**`);
+  return message([
+    { title: `KvK minister times for ${tag}`, description: `**${DAY_NAMES[ministerDay]}**, ${day(start)}\n\n${lines.join('\n') || 'Nobody from this alliance has a time on this day.'}`, color: GOLD },
+    ...(waiting.length ? [{ title: 'Signed up, but no time was free', description: waiting.map(plain).join(', '), color: BLUE }] : []),
+  ]);
 }

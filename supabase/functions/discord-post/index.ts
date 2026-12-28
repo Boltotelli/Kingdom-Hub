@@ -1,7 +1,8 @@
 // Posts and updates the messages of the hub on Discord. Started by the database when something changed.
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
 import { castleBattles, DAY, expectedEvents, occurrences, type Exception, type KingdomEvent, type Series } from '../../../src/lib/calendar.ts';
-import { banMessage, lawsMessage, ministersMessage, weekMessage, type Message } from '../../../src/lib/discord.ts';
+import { banMessage, fdtSignupMessage, kvkSignupMessage, lawsMessage, ministersMessage, ministerTimesMessage, weekMessage, type Message } from '../../../src/lib/discord.ts';
+import type { MinisterDay } from '../../../src/lib/kvkministers.ts';
 import { allocate } from '../../../src/lib/ministers.ts';
 
 const DISCORD = 'https://discord.com/api/v10';
@@ -28,10 +29,12 @@ async function ok(request: PromiseLike<{ data: any; error: { message: string } |
 
 async function postAll(db: Db, kingdom: number) {
   const jobs = await ok(db.rpc('claim_discord_messages', { p_kingdom: kingdom }));
+  let ready = false;
   for (const [index, job] of jobs.entries()) {
     if (index) await new Promise((resolve) => setTimeout(resolve, 1200)); // Discord allows about five messages in five seconds for a channel.
     let id: string | null = null, problem: string | null = null;
     try {
+      if (!ready && job.topic.endsWith('_signup')) { await connectButtons(db); ready = true; }
       const body = await write(db, kingdom, job.topic, job.key, Boolean(job.message_id));
       if (body) id = await post(job.target, job.message_id, body);
     } catch (error) {
@@ -41,19 +44,34 @@ async function postAll(db: Db, kingdom: number) {
   }
 }
 
-async function post(channel: string, message: string | null, body: Message): Promise<string> {
+async function discord(method: string, path: string, body?: object) {
   const token = Deno.env.get('DISCORD_BOT_TOKEN');
   if (!token) throw new Error('token_missing');
-  const response = await fetch(`${DISCORD}/channels/${channel}/messages${message ? `/${message}` : ''}`, {
-    method: message ? 'PATCH' : 'POST',
+  const response = await fetch(`${DISCORD}${path}`, {
+    method,
     headers: { Authorization: `Bot ${token}`, 'Content-Type': 'application/json', 'User-Agent': 'DiscordBot (https://github.com/Boltotelli/Kingdom-Hub, 1)' },
-    body: JSON.stringify(body),
+    body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(15_000),
   });
   const answer = await response.json().catch(() => ({}));
-  if (response.ok && typeof answer.id === 'string') return answer.id;
+  if (response.ok) return answer;
   const known: Record<number, string> = { 10003: 'channel_unknown', 10008: 'message_deleted', 50001: 'no_access', 50013: 'no_access' };
   throw new Error(known[answer.code] ?? (response.status === 401 ? 'token_wrong' : `Discord answered ${response.status}: ${answer.message ?? ''}`));
+}
+
+async function post(channel: string, message: string | null, body: Message): Promise<string> {
+  return (await discord(message ? 'PATCH' : 'POST', `/channels/${channel}/messages${message ? `/${message}` : ''}`, body)).id;
+}
+
+// Tells Discord where clicks go. Discord then sends no clicks or commands to any other program with this bot, so a bot that is already in use is left alone.
+async function connectButtons(db: Db) {
+  const url = `${Deno.env.get('SUPABASE_URL')}/functions/v1/discord-interactions`;
+  const app = await discord('GET', '/applications/@me');
+  if (app.interactions_endpoint_url && app.interactions_endpoint_url !== url) throw new Error('bot_in_use');
+  await ok(db.rpc('save_discord_app', { p_key: app.verify_key }));
+  if (app.interactions_endpoint_url) return;
+  if ((await discord('GET', `/applications/${app.id}/commands`)).length) throw new Error('bot_in_use');
+  await discord('PATCH', '/applications/@me', { interactions_endpoint_url: url });
 }
 
 // The text always comes from the current data, so a late message is never out of date.
@@ -71,6 +89,23 @@ async function write(db: Db, kingdom: number, topic: string, key: string, posted
     return banMessage({ ...ban, laws: laws.map((l: { number: number }) => l.number) });
   }
   const now = Date.now();
+  if (topic === 'kvk_signup') {
+    const round = await ok(db.rpc('kvk_minister_round', { p_kingdom: kingdom }));
+    if (!round || !round.round.startsWith(key)) return null;
+    return posted || round.days.some((d: { closes_at: string }) => Date.parse(d.closes_at) > now) ? kvkSignupMessage(kingdom, key, round.days, now) : null;
+  }
+  if (topic === 'fdt_signup') {
+    const event = await ok(db.from('fdt_events').select('id, starts_at, closes_at').eq('id', Number(key)).eq('kingdom_id', kingdom).maybeSingle());
+    return posted || (event && Date.parse(event.closes_at) > now) ? fdtSignupMessage(kingdom, event, now) : null;
+  }
+  if (topic === 'kvk_result') {
+    const [round, day, tag] = key.split('/') as [string, string, string];
+    const own = (table: string, columns: string) => ok(db.from(table).select(columns).eq('kingdom_id', kingdom).eq('round', `${round}T00:00:00Z`).eq('day', Number(day)).eq('alliance_tag', tag).limit(1000));
+    const [slots, signups] = await Promise.all([own('kvk_minister_slots', 'slot, player_id, player_name'), own('kvk_minister_signups', 'player_id, player_name')]);
+    if (!slots.length && !posted) return null;
+    const waiting = signups.filter((s: { player_id: number }) => !slots.some((x: { player_id: number }) => x.player_id === s.player_id)).map((s: { player_name: string }) => s.player_name);
+    return ministerTimesMessage(tag, round, Number(day) as MinisterDay, slots, waiting);
+  }
   const today = Math.floor(now / DAY) * DAY;
   const from = topic === 'week' ? Date.parse(`${key}T00:00:00Z`) : now;
   const to = topic === 'week' ? from + 7 * DAY : today + 7 * DAY;
