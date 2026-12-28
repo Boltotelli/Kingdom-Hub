@@ -4,7 +4,6 @@ import { dictionaries, languageNames, useT, type Key } from '../i18n.tsx';
 import { Field, Loaded, Tag, useAction, useLoad } from '../ui.tsx';
 
 interface Props { kingdom: Kingdom; reload: () => void }
-const BUILT = ['players', 'calendar', 'laws', 'bans', 'castle', 'kvk_ranking', 'buildings', 'event_ministers', 'redeemer'];
 
 export function Alliances({ kingdom, reload }: Props) {
   const { t } = useT();
@@ -61,10 +60,9 @@ export function Modules({ kingdom, reload }: Props) {
       <ul className="switches">{kingdom.modules.map(({ module, enabled }) => (
         <li key={module}>
           <label className="check">
-            <input type="checkbox" checked={enabled} disabled={busy || !BUILT.includes(module)} onChange={() => save('set_module', { p_module: module, p_enabled: !enabled })} />
+            <input type="checkbox" checked={enabled} disabled={busy} onChange={() => save('set_module', { p_module: module, p_enabled: !enabled })} />
             {t(`mod_${module}` as Key)}
           </label>
-          {!BUILT.includes(module) && <span className="quiet">{t('planned')}</span>}
         </li>
       ))}</ul>
       <h2>{t('language')}</h2>

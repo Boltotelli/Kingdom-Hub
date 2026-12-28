@@ -9,7 +9,9 @@ import { Buildings } from './pages/Buildings.tsx';
 import { Calendar } from './pages/Calendar.tsx';
 import { Castle } from './pages/Castle.tsx';
 import { Discord } from './pages/Discord.tsx';
+import { Fdt } from './pages/Fdt.tsx';
 import { Home } from './pages/Home.tsx';
+import { KvkMinisters } from './pages/KvkMinisters.tsx';
 import { Laws } from './pages/Laws.tsx';
 import { Ministers } from './pages/Ministers.tsx';
 import { Redeemer } from './pages/Redeemer.tsx';
@@ -76,6 +78,8 @@ function Shell({ kingdom, reload, languages, language, choose }: ShellProps) {
     { path: 'laws', label: 'laws', show: on('laws') },
     { path: 'bans', label: 'bans', show: on('bans') },
     { path: 'ministers', label: 'ministers', show: on('event_ministers') },
+    { path: 'kvk-ministers', label: 'mod_kvk_ministers', show: on('kvk_ministers') },
+    { path: 'fdt', label: 'tyrant', show: on('fdt') },
     { path: 'castle', label: 'castle', show: on('castle') },
     { path: 'kvk', label: 'kvkCenter', show: on('kvk_ranking') },
     { path: 'buildings', label: 'buildings', show: on('buildings') },
@@ -98,6 +102,8 @@ function Shell({ kingdom, reload, languages, language, choose }: ShellProps) {
     if (open && page === 'laws') return <Laws canRead={reads('laws')} canWrite={writes('laws')} />;
     if (open && page === 'bans') return <Bans canRead={reads('bans')} canWrite={writes('bans')} lawsOn={on('laws')} />;
     if (open && page === 'ministers') return <Ministers me={me} kingdom={kingdom} canWrite={writes('event_ministers')} />;
+    if (open && page === 'kvk-ministers') return <KvkMinisters canRead={reads('kvk_ministers')} canWrite={writes('kvk_ministers')} admin={isAdmin} />;
+    if (open && page === 'fdt') return <Fdt canRead={reads('fdt')} canWrite={writes('fdt')} admin={isAdmin} />;
     if (open && page === 'castle') return <Castle kingdom={kingdom} canWrite={writes('castle')} isSuper={isSuper} />;
     if (open && page === 'kvk') return <KvkCenter view={argument === 'ranking' ? 'ranking' : 'opponent'} canWrite={writes('kvk_ranking')} napTags={kingdom.alliances.filter((a) => a.is_nap && a.active).map((a) => a.tag)} />;
     if (open && page === 'buildings') return <Buildings kingdom={kingdom} canWrite={writes('buildings')} rankingOn={on('kvk_ranking')} />;

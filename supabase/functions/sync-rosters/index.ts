@@ -97,6 +97,7 @@ async function importRosters(db: any, kingdom: number, runId: number) {
         result.players_seen += await call('apply_roster', {
           p_kingdom: kingdom, p_tag: tag, p_observed_at: roster.observedAt, p_expected: roster.expected, p_members: roster.members,
         });
+        await call('save_mystic_scores', { p_kingdom: kingdom, p_rows: roster.members.map((m) => ({ id: m.id, score: m.mystic_score })) });
         result.rosters_ok++;
       } catch (error) {
         result.rosters_failed++;
