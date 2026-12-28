@@ -48,12 +48,12 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 export const Tag = ({ tag }: { tag: string | null }) => (tag ? <span className="tag">{tag}</span> : <span className="quiet">–</span>);
 
 // A few choices side by side. The marker slides to the chosen one.
-export function Choice<T extends string>({ label, options, value, onChange }: { label: string; options: { value: T; label: string }[]; value: T; onChange: (value: T) => void }) {
+export function Choice<T extends string>({ label, options, value, disabled, onChange }: { label: string; options: { value: T; label: string }[]; value: T; disabled?: boolean; onChange: (value: T) => void }) {
   const index = options.findIndex((o) => o.value === value);
   return (
     <div className="choice" role="group" aria-label={label} style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}>
       <span className="marker" style={{ width: `calc((100% - 6px) / ${options.length})`, transform: `translateX(${index * 100}%)` }} />
-      {options.map((o) => <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>{o.label}</button>)}
+      {options.map((o) => <button key={o.value} type="button" aria-pressed={o.value === value} disabled={disabled} onClick={() => onChange(o.value)}>{o.label}</button>)}
     </div>
   );
 }

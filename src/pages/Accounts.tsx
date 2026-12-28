@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { db, ok, KINGDOM, rpc, type Account, type Grants, type Kingdom, type Me, type Role } from '../api.ts';
 import { useT, type Key } from '../i18n.tsx';
 import { USERNAME } from '../lib/credentials.ts';
-import { Field, Loaded, Tag, useAction, useLoad } from '../ui.tsx';
+import { Choice, Field, Loaded, Tag, useAction, useLoad } from '../ui.tsx';
 
 const below: Record<Role, Role[]> = {
   super_admin: ['member', 'alliance_admin', 'kingdom_admin', 'super_admin'],
@@ -12,52 +12,123 @@ const below: Record<Role, Role[]> = {
 };
 const seesAll = (role: Role) => role === 'super_admin' || role === 'kingdom_admin';
 
-export function Accounts({ me, kingdom }: { me: Me; kingdom: Kingdom }) {
+const load = () => ok(db.from('accounts')
+  .select('id, user_id, username, role, alliance_id, disabled, module_grants(module, level)').order('username')) as Promise<Account[]>;
+
+interface Props { id: string; me: Me; kingdom: Kingdom }
+
+export function Accounts({ id, me, kingdom }: Props) {
   const { t } = useT();
-  const [editing, setEditing] = useState<Account | 'new' | null>(null);
+  const [creating, setCreating] = useState(false);
   const [link, setLink] = useState<{ username: string; url: string } | null>(null);
   const { run, busy, message } = useAction();
-  const accounts = useLoad(() => ok(db.from('accounts')
-    .select('id, user_id, username, role, alliance_id, disabled, module_grants(module, level)').order('username')) as Promise<Account[]>, []);
+  const accounts = useLoad(load, []);
 
   const showLink = (username: string, token: string) =>
     setLink({ username, url: `${location.origin}${location.pathname}#/link/${token}` });
 
-  const save = (form: AccountInput) => run(async () => {
-    const values = { p_role: form.role, p_alliance: form.alliance, p_grants: form.grants };
-    if (editing === 'new') {
-      showLink(form.username, await rpc<string>('create_account', { ...values, p_kingdom: KINGDOM, p_username: form.username }));
-    } else if (editing) {
-      await rpc('update_account', { ...values, p_account: editing.id, p_disabled: form.disabled });
-    }
-    setEditing(null);
+  const create = (form: AccountInput) => run(async () => {
+    const token = await rpc<string>('create_account', { p_kingdom: KINGDOM, p_username: form.username, p_role: form.role, p_alliance: form.alliance, p_grants: {} });
+    // The link cannot be seen again, so it is on the page before anything else can fail.
+    showLink(form.username, token);
+    setCreating(false);
+    accounts.reload();
+    const made = await ok(db.from('accounts').select('id').eq('username', form.username).single());
+    location.hash = `#/accounts/${made.id}`;
+  });
+
+  // The database replaces all rights at once, so every change starts from what is stored now.
+  const update = (account: Account, change: (grants: Grants) => { role?: Role; alliance?: string | null; disabled?: boolean; grants?: Grants }) => run(async () => {
+    const now = (await load()).find((a) => a.id === account.id);
+    if (!now) throw new Error('not_allowed');
+    const grants: Grants = Object.fromEntries(now.module_grants.map((g) => [g.module, g.level]));
+    const next = { role: now.role, alliance: now.alliance_id, disabled: now.disabled, grants, ...change(grants) };
+    await rpc('update_account', { p_account: now.id, p_role: next.role, p_alliance: next.alliance, p_disabled: next.disabled, p_grants: next.grants });
     accounts.reload();
   }, t('saved'));
 
+  const linkBox = (username?: string) => link && (!username || link.username === username) && <LinkBox key={link.url} {...link} close={() => setLink(null)} />;
+  const tag = (a: Account) => <Tag tag={kingdom.alliances.find((x) => x.id === a.alliance_id)?.tag ?? null} />;
+  const state = (a: Account) => t(a.disabled ? 'disabled' : a.user_id ? 'ready' : 'waiting');
+
+  function details(account: Account) {
+    const editable = account.id !== me.id && below[me.role].includes(account.role);
+    const grants: Grants = Object.fromEntries(account.module_grants.map((g) => [g.module, g.level]));
+    return (
+      <>
+        <div className="title">
+          <h1>{account.username}</h1>
+          {editable && !account.disabled && <button disabled={busy} onClick={() => run(async () => showLink(account.username, await rpc<string>('create_account_link', { p_account: account.id })))}>{t('newLink')}</button>}
+        </div>
+        <dl className="facts">
+          <div><dt>{t('role')}</dt><dd>{t(`role_${account.role}`)}</dd></div>
+          <div><dt>{t('alliance')}</dt><dd>{tag(account)}</dd></div>
+          <div><dt>{t('status')}</dt><dd>{state(account)}</dd></div>
+        </dl>
+        {linkBox(account.username)}
+        <h2>{t('modules')}</h2>
+        {seesAll(account.role) ? <p>{t('allRightsHint')}</p> : (
+          <>
+            <p>{t('grantsHint')}{editable && !seesAll(me.role) && ` ${t('err_grant_exceeds_own')}`}</p>
+            <ul className="switches grants">{kingdom.modules.map(({ module, enabled }) => {
+              const name = t(`mod_${module}` as Key);
+              const level = grants[module] ?? 'none';
+              // Nobody hands out more than they hold, or takes away what is above their own right.
+              const own = seesAll(me.role) ? 'write' : me.grants[module];
+              const open = editable && own !== undefined && (own === 'write' || level !== 'write');
+              return (
+                <li key={module}>
+                  <span>{name}{!enabled && <small className="quiet">{t('moduleIsOff')}</small>}</span>
+                  {open ? (
+                    <Choice label={name} value={level} disabled={busy}
+                      options={[{ value: 'none', label: t('noAccess') }, { value: 'read', label: t('read') }, ...(own === 'write' ? [{ value: 'write' as const, label: t('write') }] : [])]}
+                      onChange={(value) => value !== level && update(account, (now) => {
+                        const { [module]: _old, ...rest } = now;
+                        return { grants: value === 'none' ? rest : { ...rest, [module]: value } };
+                      })} />
+                  ) : <span className="quiet">{t(level === 'none' ? 'noAccess' : level)}</span>}
+                </li>
+              );
+            })}</ul>
+          </>
+        )}
+        {message}
+        {editable && <AccountForm key={account.id} account={account} me={me} kingdom={kingdom} busy={busy}
+          save={({ role, alliance, disabled }) => update(account, () => ({ role, alliance, disabled }))} />}
+      </>
+    );
+  }
+
+  if (id) {
+    return (
+      <>
+        <p><a href="#/accounts">{t('backToAccounts')}</a></p>
+        <Loaded from={accounts}>{(rows) => {
+          const account = rows.find((a) => a.id === id);
+          if (account) return details(account);
+          return accounts.loading ? <p className="quiet" role="status">{t('loading')}</p> : <p className="notice bad" role="alert">{t('notFound')}</p>;
+        }}</Loaded>
+      </>
+    );
+  }
   return (
     <>
-      <div className="title"><h1>{t('accounts')}</h1><button className="primary" onClick={() => setEditing('new')}>{t('newAccount')}</button></div>
-      {link && <LinkBox key={link.url} {...link} close={() => setLink(null)} />}
-      {editing && <AccountForm key={editing === 'new' ? 'new' : editing.id} account={editing} me={me} kingdom={kingdom} busy={busy} save={save} cancel={() => setEditing(null)} />}
+      <div className="title"><h1>{t('accounts')}</h1><button className="primary" onClick={() => setCreating(true)}>{t('newAccount')}</button></div>
+      {linkBox()}
+      {creating && <AccountForm me={me} kingdom={kingdom} busy={busy} save={create} cancel={() => setCreating(false)} />}
       {message}
       <Loaded from={accounts}>{(rows) => rows.length === 0 ? <p className="quiet">{t('noAccounts')}</p> : (
         <div className="scroll">
           <table>
-            <thead><tr><th>{t('username')}</th><th>{t('role')}</th><th>{t('alliance')}</th><th>{t('rights')}</th><th></th><th></th></tr></thead>
+            <thead><tr><th>{t('username')}</th><th>{t('role')}</th><th>{t('alliance')}</th><th>{t('modules')}</th><th>{t('status')}</th></tr></thead>
             <tbody>{rows.map((a) => (
               <tr key={a.id}>
-                <td>{a.username}</td>
+                <td><a href={`#/accounts/${a.id}`}>{a.username}</a></td>
                 <td>{t(`role_${a.role}`)}</td>
-                <td><Tag tag={kingdom.alliances.find((x) => x.id === a.alliance_id)?.tag ?? null} /></td>
+                <td>{tag(a)}</td>
                 <td>{seesAll(a.role) ? t('allRights')
                   : a.module_grants.map((g) => `${t(`mod_${g.module}` as Key)}: ${t(g.level)}`).join(', ') || t('noAccess')}</td>
-                <td>{t(a.disabled ? 'disabled' : a.user_id ? 'ready' : 'waiting')}</td>
-                <td className="actions">{a.id !== me.id && below[me.role].includes(a.role) && (
-                  <>
-                    <button onClick={() => setEditing(a)}>{t('edit')}</button>
-                    {!a.disabled && <button disabled={busy} onClick={() => run(async () => showLink(a.username, await rpc<string>('create_account_link', { p_account: a.id })))}>{t('newLink')}</button>}
-                  </>
-                )}</td>
+                <td>{state(a)}</td>
               </tr>
             ))}</tbody>
           </table>
@@ -83,39 +154,29 @@ function LinkBox({ username, url, close }: { username: string; url: string; clos
   );
 }
 
-interface AccountInput { username: string; role: Role; alliance: string | null; disabled: boolean; grants: Grants }
-interface FormProps { account: Account | 'new'; me: Me; kingdom: Kingdom; busy: boolean; save: (form: AccountInput) => void; cancel: () => void }
+interface AccountInput { username: string; role: Role; alliance: string | null; disabled: boolean }
+interface FormProps { account?: Account; me: Me; kingdom: Kingdom; busy: boolean; save: (form: AccountInput) => void; cancel?: () => void }
 
-function AccountForm({ account, me, kingdom, busy, save, cancel }: FormProps) {
+function AccountForm({ account: old, me, kingdom, busy, save, cancel }: FormProps) {
   const { t } = useT();
-  const old = account === 'new' ? null : account;
   const [role, setRole] = useState<Role>(old?.role ?? 'member');
   // The super admin role is fixed: it belongs to no kingdom, so it cannot be given or taken later.
   const roles = below[me.role].filter((r) => !old || (r === 'super_admin') === (old.role === 'super_admin'));
   const fixedAlliance = me.role === 'alliance_admin' ? me.alliance_id : undefined;
-  const modules = kingdom.modules.filter((m) => m.enabled && (seesAll(me.role) || me.grants[m.module]));
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    // Rights that are not on this form stay as they are.
-    const grants: Grants = Object.fromEntries(old?.module_grants.map((g) => [g.module, g.level]) ?? []);
-    if (!seesAll(role)) {
-      for (const { module } of modules) {
-        const level = form.get(`grant_${module}`);
-        if (level === 'read' || level === 'write') grants[module] = level;
-        else delete grants[module];
-      }
-    }
     save({
       username: old?.username ?? String(form.get('username')).trim().toLowerCase(), role, disabled: form.has('disabled'),
-      alliance: fixedAlliance ?? (String(form.get('alliance') ?? '') || null), grants,
+      alliance: fixedAlliance ?? (String(form.get('alliance') ?? '') || null),
     });
   };
 
   return (
     <form className="block" onSubmit={submit}>
-      <h2>{old ? old.username : t('newAccount')}</h2>
+      <h2>{t(old ? 'accountData' : 'newAccount')}</h2>
+      {!old && !seesAll(role) && <p>{t('newAccountHint')}</p>}
       {!old && (
         <Field label={t('username')} hint={t('usernameHint')}>
           <input name="username" required pattern={USERNAME.source.replace(/[\^$]/g, '').replace('_.-', '_.\\-')} title={t('usernameHint')} autoComplete="off" autoCapitalize="none" spellCheck={false} />
@@ -132,19 +193,10 @@ function AccountForm({ account, me, kingdom, busy, save, cancel }: FormProps) {
           </select>
         </Field>
       )}
-      {!seesAll(role) && modules.map(({ module }) => (
-        <Field key={module} label={`${t('rights')}: ${t(`mod_${module}` as Key)}`}>
-          <select name={`grant_${module}`} defaultValue={old?.module_grants.find((g) => g.module === module)?.level ?? ''}>
-            <option value="">{t('noAccess')}</option>
-            <option value="read">{t('read')}</option>
-            {(seesAll(me.role) || me.grants[module] === 'write') && <option value="write">{t('write')}</option>}
-          </select>
-        </Field>
-      ))}
       {old && <label className="check"><input type="checkbox" name="disabled" defaultChecked={old.disabled} />{t('disableAccount')}</label>}
       <div className="buttons">
         <button className="primary" disabled={busy}>{t(old ? 'save' : 'createAccount')}</button>
-        <button type="button" onClick={cancel}>{t('cancel')}</button>
+        {cancel && <button type="button" onClick={cancel}>{t('cancel')}</button>}
       </div>
     </form>
   );
