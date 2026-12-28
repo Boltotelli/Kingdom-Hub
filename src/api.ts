@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { DAY, expectedEvents, occurrences, type Exception, type KingdomEvent, type Series } from './lib/calendar.ts';
+import { castleBattles, DAY, expectedEvents, occurrences, type Exception, type KingdomEvent, type Series } from './lib/calendar.ts';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string;
 const key = import.meta.env.VITE_SUPABASE_KEY as string;
@@ -52,7 +52,7 @@ export async function loadCalendar(from: number, to: number) {
   ]);
   const list = series as unknown as (Series & { event_exceptions: Exception[] })[];
   const known = events as KingdomEvent[];
-  const shown = [...known.filter((e) => Date.parse(e.starts_at) < to && Date.parse(e.ends_at) > from), ...expectedEvents(known, from, to, Date.now())]
+  const shown = [...known.filter((e) => Date.parse(e.starts_at) < to && Date.parse(e.ends_at) > from), ...expectedEvents(known, from, to, Date.now()), ...castleBattles(known, from, to)]
     .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || a.name.localeCompare(b.name));
   return { occurrences: occurrences(list, list.flatMap((s) => s.event_exceptions), from, to), events: shown };
 }

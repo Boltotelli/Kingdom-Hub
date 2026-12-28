@@ -92,13 +92,13 @@ export function Calendar({ me, kingdom, canWrite }: Props) {
 
 // Events of the whole kingdom usually last for days, so they lie across the week.
 function Spans({ events, monday }: { events: KingdomEvent[]; monday: number }) {
-  const { t, d } = useT();
+  const { t, d, time } = useT();
   if (!events.length) return null;
   return (
     <ul className="spans">{events.map((e) => {
       const from = Math.max(0, Math.floor((Date.parse(e.starts_at) - monday) / DAY));
       const to = Math.min(7, Math.ceil((Date.parse(e.ends_at) - monday) / DAY));
-      return <li key={`${e.name}/${e.starts_at}`} className={e.expected ? 'expected' : undefined} style={{ gridColumn: `${from + 1} / ${to + 1}` }} title={`${d(e.starts_at)} – ${d(e.ends_at)}`}>{e.name}{e.expected && ` (${t('expected')})`}<small>{d(e.starts_at)} – {d(e.ends_at)}</small></li>;
+      return <li key={`${e.name}/${e.starts_at}`} className={e.expected ? 'expected' : undefined} style={{ gridColumn: `${from + 1} / ${to + 1}` }} title={`${d(e.starts_at)} – ${d(e.ends_at)}`}>{Date.parse(e.starts_at) % DAY ? `${time(Date.parse(e.starts_at))} ` : ''}{e.name}{e.expected && ` (${t('expected')})`}<small>{d(e.starts_at)} – {d(e.ends_at)}</small></li>;
     })}</ul>
   );
 }

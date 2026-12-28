@@ -101,3 +101,17 @@ export function expectedEvents(known: KingdomEvent[], from: number, to: number, 
   }
   return result;
 }
+
+// Every second Saturday from 12:00 to at most 17:00 UTC, in turn at home and in the KvK. The KvK one is a week after "Kingdom of Power" begins.
+export function castleBattles(known: KingdomEvent[], from: number, to: number): KingdomEvent[] {
+  const kvk = known.filter((e) => e.name === 'Kingdom of Power').map((e) => Date.parse(e.starts_at)).sort((a, b) => b - a)[0];
+  if (kvk === undefined) return [];
+  const first = kvk + 7 * DAY + 12 * HOUR;
+  const result: KingdomEvent[] = [];
+  for (let turn = Math.max(0, Math.floor((from - first) / (14 * DAY))); first + turn * 14 * DAY < to; turn++) {
+    const at = first + turn * 14 * DAY;
+    if (at + 5 * HOUR <= from) continue;
+    result.push({ name: turn % 2 ? 'Castle Battle' : 'KvK Castle Battle', starts_at: new Date(at).toISOString(), ends_at: new Date(at + 5 * HOUR).toISOString(), expected: true });
+  }
+  return result;
+}

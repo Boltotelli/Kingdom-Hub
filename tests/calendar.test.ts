@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { conflicts, DAY, expectedEvents, kvkPhase, occurrences, weekStart, type Series } from '../src/lib/calendar.ts';
+import { castleBattles, conflicts, DAY, expectedEvents, kvkPhase, occurrences, weekStart, type Series } from '../src/lib/calendar.ts';
 import { parseEvents, parseKingdom } from '../src/lib/mightpulse.ts';
 
 const at = (text: string) => Date.parse(`${text}:00Z`);
@@ -75,4 +75,13 @@ test('kingdom events return in their cycle until the source lists them', () => {
   assert.deepEqual(names('2027-02-22', 7), ['Alliance Championship 02-22', 'Kingdom of Power 02-20']);
   assert.deepEqual(names('2027-03-01', 7), ['Alliance Championship 03-01', 'Kingdom of Power 02-20', 'Officer Project 03-01', 'Officer Project 03-05', 'Seen twice 03-07']);
   assert.deepEqual(names('2027-03-29', 7).filter((n) => n.startsWith('Officer')), ['Officer Project 03-29', 'Officer Project 04-02']);
+});
+
+test('castle battles take turns every second Saturday', () => {
+  const known = [{ name: 'Kingdom of Power', starts_at: '2026-12-26T00:00:00+00:00', ends_at: '2027-01-05T00:00:00+00:00' }];
+  assert.deepEqual(castleBattles(known, at('2026-12-21T00:00'), at('2027-02-15T00:00')).map((e) => `${e.name} ${e.starts_at.slice(0, 16)}`), [
+    'KvK Castle Battle 2027-01-02T12:00', 'Castle Battle 2027-01-16T12:00', 'KvK Castle Battle 2027-01-30T12:00', 'Castle Battle 2027-02-13T12:00',
+  ]);
+  assert.equal(castleBattles(known, at('2027-01-16T00:00'), at('2027-01-17T00:00')).length, 1);
+  assert.deepEqual(castleBattles([], monday, monday + 7 * DAY), []);
 });
