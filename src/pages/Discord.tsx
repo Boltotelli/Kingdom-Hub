@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { db, KINGDOM, ok, rpc } from '../api.ts';
 import { useT, type Key } from '../i18n.tsx';
 import { Field, Loaded, useAction, useLoad } from '../ui.tsx';
@@ -37,12 +38,14 @@ export function Discord({ modules }: { modules: string[] }) {
               <form key={`${topic}/${channel?.channel_id}/${channel?.enabled}`} className="block" onSubmit={(event) => {
                 event.preventDefault();
                 const form = new FormData(event.currentTarget);
-                act('save_discord_channel', { p_topic: topic, p_channel: String(form.get('channel')).trim(), p_enabled: form.has('enabled') }, 'saved');
+                const id = String(form.get('channel')).trim() || channel?.channel_id;
+                // Without a channel the topic is off already.
+                if (id) act('save_discord_channel', { p_topic: topic, p_channel: id, p_enabled: form.has('enabled') }, 'saved');
+                else run(async () => {}, t('saved'));
               }}>
                 <h3>{t(`topic_${topic}`)}</h3>
                 <p className="quiet">{on ? t(`topicHint_${topic}`) : t('moduleOff')}</p>
-                <Field label={t('channelId')}><input name="channel" required inputMode="numeric" pattern="\s*[0-9]{17,20}\s*" defaultValue={channel?.channel_id} autoComplete="off" /></Field>
-                <label className="check"><input type="checkbox" name="enabled" defaultChecked={channel?.enabled ?? true} />{t('postHere')}</label>
+                <ChannelFields channel={channel} />
                 <div className="buttons">
                   <button className="primary" disabled={busy}>{t('save')}</button>
                   {on && channel?.enabled && topic === 'week' && <button type="button" disabled={busy} onClick={() => act('send_discord', { p_topic: topic, p_key: null, p_new: false }, 'postSoon')}>{t('postWeek')}</button>}
@@ -73,6 +76,19 @@ export function Discord({ modules }: { modules: string[] }) {
           )}
         </>
       )}</Loaded>
+    </>
+  );
+}
+
+// The ID is only needed for posting. Whoever enters the first ID wants to post, so that ticks the box.
+function ChannelFields({ channel }: { channel: Channel | undefined }) {
+  const { t } = useT();
+  const [on, setOn] = useState(channel?.enabled ?? false);
+  return (
+    <>
+      <Field label={t('channelId')}><input name="channel" required={on} inputMode="numeric" pattern="\s*[0-9]{17,20}\s*" defaultValue={channel?.channel_id} autoComplete="off"
+        onChange={(e) => { if (!channel) setOn(e.target.value.trim() !== ''); }} /></Field>
+      <label className="check"><input type="checkbox" name="enabled" checked={on} onChange={(e) => setOn(e.target.checked)} />{t('postHere')}</label>
     </>
   );
 }
