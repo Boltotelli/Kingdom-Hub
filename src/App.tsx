@@ -8,6 +8,7 @@ import { Calendar } from './pages/Calendar.tsx';
 import { Castle } from './pages/Castle.tsx';
 import { Home } from './pages/Home.tsx';
 import { Laws } from './pages/Laws.tsx';
+import { Ministers } from './pages/Ministers.tsx';
 import { Ranking } from './pages/Ranking.tsx';
 import { AccountLink, SignIn } from './pages/SignIn.tsx';
 import { Player, Players } from './pages/Players.tsx';
@@ -70,6 +71,7 @@ function Shell({ kingdom, reload, languages, language, choose }: ShellProps) {
     { path: 'calendar', label: 'calendar', show: on('calendar') },
     { path: 'laws', label: 'laws', show: on('laws') },
     { path: 'bans', label: 'bans', show: on('bans') },
+    { path: 'ministers', label: 'ministers', show: on('event_ministers') },
     { path: 'castle', label: 'castle', show: on('castle') },
     { path: 'ranking', label: 'kvkRanking', show: on('kvk_ranking') },
     { path: 'buildings', label: 'buildings', show: on('buildings') },
@@ -89,6 +91,7 @@ function Shell({ kingdom, reload, languages, language, choose }: ShellProps) {
     if (open && page === 'calendar') return <Calendar me={me} kingdom={kingdom} canWrite={writes('calendar')} />;
     if (open && page === 'laws') return <Laws canRead={reads('laws')} canWrite={writes('laws')} />;
     if (open && page === 'bans') return <Bans canRead={reads('bans')} canWrite={writes('bans')} lawsOn={on('laws')} />;
+    if (open && page === 'ministers') return <Ministers me={me} kingdom={kingdom} canWrite={writes('event_ministers')} />;
     if (open && page === 'castle') return <Castle kingdom={kingdom} canWrite={writes('castle')} isSuper={isSuper} />;
     if (open && page === 'ranking') return <Ranking canWrite={writes('kvk_ranking')} napTags={kingdom.alliances.filter((a) => a.is_nap && a.active).map((a) => a.tag)} />;
     if (open && page === 'buildings') return <Buildings kingdom={kingdom} canWrite={writes('buildings')} rankingOn={on('kvk_ranking')} />;
