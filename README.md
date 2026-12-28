@@ -11,7 +11,7 @@ Web app for the alliances of Kingshot Kingdom 1129. It contains accounts and rig
 - **Transfers**: players can only leave during a transfer window. From its start until three days after its end the import asks once a day for the kingdom of every player who is missing from the rosters. This uses the official MightPulse interface and needs the Edge Function secret `MIGHTPULSE_API_KEY`. People with write access can correct the result by hand.
 - **Laws**: edited as drafts and published together. Every earlier version stays in the archive.
 - **Bans**: against a player ID or an alliance. The status is computed at every read, so a ban ends on time without a job. If a player leaves the kingdom, the bans rest. As soon as the import finds the player in a roster again, they apply again. Violations, warnings, internal notes and pictures that were not released stay internal.
-- **Calendar**: weeks start on Monday 00:00 UTC. Changing a running series ends it and continues as a new one, so past dates stay as they were. Overlaps between alliances only cause a warning.
+- **Calendar**: weeks start on Monday 00:00 UTC. Changing a running series ends it and continues as a new one, so past dates stay as they were. Overlaps between alliances only cause a warning. Kingdom events repeat in a fixed cycle, mostly 28 days, so the calendar shows future ones as expected until the source lists them. Castle Battle and KvK Castle Battle take turns every second Saturday. Transfer windows have no fixed cycle and are never guessed.
 
 | Role | Can do |
 | --- | --- |

@@ -61,3 +61,57 @@ export function kvkPhase(prepStart: string | null, now: number) {
   if (now < start + 8 * DAY) return { phase: 'battle', until: start + 8 * DAY, expected: false } as const;
   return { phase: 'before', until: start + Math.ceil((now - start) / (28 * DAY)) * 28 * DAY, expected: true } as const;
 }
+
+export interface KingdomEvent { name: string; starts_at: string; ends_at: string; expected?: boolean }
+
+// Nearly all kingdom events return after 28 days. These come more often.
+const CYCLE = 28;
+const SHORT_CYCLES: Record<string, number> = { 'Alliance Championship': 7, 'Swordland Showdown': 14 };
+// Part of the fixed rotation. Other events have to be seen twice, 28 days apart, so that one-off specials are not repeated.
+const ROTATION = new Set([
+  'Alliance Brawl', 'Alliance Championship', 'Alliance Mobilization', 'Armament Competition', "Champion's Way", 'Golden Glaives', 'Hero Roulette',
+  'Kingdom of Power', 'Officer Project', 'Sanctuary Battle', 'Strongest Governor', 'Swordland Showdown', 'Tri-Alliance Clash', 'Viking Vengeance',
+]);
+// Transfer windows were 42 or 56 days apart so far, so their date is never guessed.
+const IRREGULAR = /transfer/i;
+// The import began on 27 December 2026. These dates come from public event calendars and stop counting after 28 days.
+const BEFORE_IMPORT: KingdomEvent[] = ([
+  ['Strongest Governor', '2026-12-14', '2026-12-21'], ['Alliance Championship', '2026-12-21', '2026-12-28'],
+  ['Alliance Mobilization', '2026-12-21', '2026-12-27'], ['Armament Competition', '2026-12-21', '2026-12-23'],
+  ['Swordland Showdown', '2026-12-21', '2026-12-28'], ['Tri-Alliance Clash', '2026-12-21', '2026-12-27'],
+  ['Sanctuary Battle', '2026-12-22', '2026-12-26'], ["Champion's Way", '2026-12-23', '2026-12-26'],
+  ['Officer Project', '2026-12-23', '2026-12-25'], ['Armament Competition', '2026-12-25', '2026-12-27'],
+] as const).map(([name, from, to]) => ({ name, starts_at: `${from}T00:00:00Z`, ends_at: `${to}T00:00:00Z` }));
+
+// Future dates that follow from the last 28 days. A date from the source always replaces the expected one.
+export function expectedEvents(known: KingdomEvent[], from: number, to: number, now: number): KingdomEvent[] {
+  const past = [...known, ...BEFORE_IMPORT];
+  const near = (list: KingdomEvent[], name: string, start: number) => list.some((e) => e.name === name && Math.abs(Date.parse(e.starts_at) - start) < 3 * DAY);
+  const result: KingdomEvent[] = [];
+  for (const { name, starts_at, ends_at } of past) {
+    const start = Date.parse(starts_at);
+    const length = Date.parse(ends_at) - start;
+    if (start <= now - CYCLE * DAY || IRREGULAR.test(name)) continue;
+    if (!ROTATION.has(name) && !near(known, name, start - CYCLE * DAY)) continue;
+    const step = (SHORT_CYCLES[name] ?? CYCLE) * DAY;
+    for (let at = start + Math.max(1, Math.floor((from - length - start) / step)) * step; at < to; at += step) {
+      if (at <= now || at + length <= from || near(known, name, at) || near(result, name, at)) continue;
+      result.push({ name, starts_at: new Date(at).toISOString(), ends_at: new Date(at + length).toISOString(), expected: true });
+    }
+  }
+  return result;
+}
+
+// Every second Saturday from 12:00 to at most 17:00 UTC, in turn at home and in the KvK. The KvK one is a week after "Kingdom of Power" begins.
+export function castleBattles(known: KingdomEvent[], from: number, to: number): KingdomEvent[] {
+  const kvk = known.filter((e) => e.name === 'Kingdom of Power').map((e) => Date.parse(e.starts_at)).sort((a, b) => b - a)[0];
+  if (kvk === undefined) return [];
+  const first = kvk + 7 * DAY + 12 * HOUR;
+  const result: KingdomEvent[] = [];
+  for (let turn = Math.max(0, Math.floor((from - first) / (14 * DAY))); first + turn * 14 * DAY < to; turn++) {
+    const at = first + turn * 14 * DAY;
+    if (at + 5 * HOUR <= from) continue;
+    result.push({ name: turn % 2 ? 'Castle Battle' : 'KvK Castle Battle', starts_at: new Date(at).toISOString(), ends_at: new Date(at + 5 * HOUR).toISOString(), expected: true });
+  }
+  return result;
+}
