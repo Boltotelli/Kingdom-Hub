@@ -104,7 +104,7 @@ async function importRosters(db: any, kingdom: number, runId: number) {
 async function checkTransfers(players: number[], save: (rows: object[]) => Promise<unknown>) {
   const key = Deno.env.get('MIGHTPULSE_API_KEY');
   if (!key) throw new Error('MIGHTPULSE_API_KEY is missing');
-  const rows: object[] = [];
+  const rows: { id: number; kingdom_id?: number | null; pending?: boolean }[] = [];
   try {
     for (const [index, id] of players.entries()) {
       if (index) await new Promise((resolve) => setTimeout(resolve, PLAYER_PAUSE_MS));
@@ -120,4 +120,6 @@ async function checkTransfers(players: number[], save: (rows: object[]) => Promi
   } finally {
     if (rows.length) await save(rows);
   }
+  // Single unknown players are normal. If a whole batch is unknown, the interface has changed, and that must not look like "nobody left".
+  if (rows.length >= 10 && !rows.some((row) => row.kingdom_id || row.pending)) throw new Error('MightPulse knows none of the players');
 }
