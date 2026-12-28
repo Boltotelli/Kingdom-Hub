@@ -22,7 +22,6 @@ export function Ranking({ canWrite, napTags }: { canWrite: boolean; napTags: str
   }, [chosen]);
   return (
     <>
-      <h1>{t('kvkRanking')}</h1>
       <p>{t('rankingHint')}</p>
       <Loaded from={load}>{({ seasons, season, rows }) => {
         if (!season) return <p className="quiet">{t('noSeasons')}</p>;
@@ -107,7 +106,7 @@ export function RankingBars({ rows }: { rows: (KvkResult & { score: number | nul
   const text = (value: number | null) => (value === null ? t('notCalculable') : measure === 'score' ? score(value) : short(value));
   return (
     <>
-      <div className="title sub"><h2><a href="#/ranking">{t('kvkRanking')}</a></h2>
+      <div className="title sub"><h2><a href="#/kvk/ranking">{t('kvkRanking')}</a></h2>
         <Choice label={t('sortBy')} value={measure} onChange={change} options={[{ value: 'score', label: t('score') }, { value: 'points', label: t('points') }, { value: 'base_power', label: t('power') }]} />
       </div>
       <ol className="bars" ref={list}>{sorted.map((r, i) => (
