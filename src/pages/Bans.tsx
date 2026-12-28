@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { db, KINGDOM, loadLaws, ok, rpc, type LawVersion } from '../api.ts';
 import { useT, type Key } from '../i18n.tsx';
 import { cleanPicture } from '../lib/picture.ts';
-import { downloadCsv, Field, fromInput, Loaded, Shield, TimeInput, useAction, useLoad } from '../ui.tsx';
+import { downloadCsv, Field, fromInput, Loaded, TimeInput, useAction, useLoad } from '../ui.tsx';
 
 type Status = 'active' | 'planned' | 'resting' | 'expired' | 'lifted';
 interface Evidence { id: string; path: string; caption: string | null; released: boolean; url?: string }
@@ -72,12 +72,11 @@ export function Bans({ canRead, canWrite, lawsOn }: { canRead: boolean; canWrite
             <ul className="cases">{shown.map((p) => (
               <li key={p.id} className={p.status}>
                 <header>
-                  {p.alliance_tag && <Shield tag={p.alliance_tag} size={34} />}
                   <div>
                     <h2>{who(p)}</h2>
                     <p>{t(`ban_${p.kind}` as Key)}, {t('fromTo', { date: d(p.starts_at) })}, {p.ends_at ? t('until', { date: d(p.ends_at) }) : t('permanent')}</p>
                   </div>
-                  <strong>{t(`status_${p.status}`)}</strong>
+                  <strong className="status">{t(`status_${p.status}`)}</strong>
                 </header>
                 <p>{p.reason}</p>
                 {lawNames(p.laws).length > 0 && <ul className="broken">{lawNames(p.laws).map((v) => <li key={v.law_id}><b>{lawsOn ? <a href="#/laws">{v.number}</a> : v.number}</b> <span lang="en">{v.text}</span></li>)}</ul>}

@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { db, KINGDOM, ok, rpc } from '../api.ts';
 import { useT } from '../i18n.tsx';
 import { kvkRanking, type KvkResult } from '../lib/ranking.ts';
-import { downloadCsv, Field, Loaded, Tag, useAction, useLoad } from '../ui.tsx';
+import { Choice, downloadCsv, Field, Loaded, Tag, useAction, useLoad } from '../ui.tsx';
 
 export interface Season { starts_at: string; opponent: number | null; updated_at: string | null }
 export const loadSeasons = () => ok(db.from('kvk_seasons').select('starts_at, opponent, updated_at').eq('kingdom_id', KINGDOM).order('starts_at', { ascending: false })) as Promise<Season[]>;
@@ -10,7 +10,7 @@ export const loadResults = async (season: string) =>
   kvkRanking(await ok(db.from('kvk_results').select('tag, name, base_power, base_members, points, days').eq('kingdom_id', KINGDOM).eq('starts_at', season)) as KvkResult[]);
 
 export function Ranking({ canWrite, napTags }: { canWrite: boolean; napTags: string[] }) {
-  const { t, n, d } = useT();
+  const { t, n, d, score } = useT();
   const { run, busy, message } = useAction();
   const [chosen, setChosen] = useState<string | null>(null);
   const [napOnly, setNapOnly] = useState(true);
@@ -64,7 +64,7 @@ export function Ranking({ canWrite, napTags }: { canWrite: boolean; napTags: str
                 <th className="number">{t('basePower')}</th><th className="number">{t('members')}</th>{[1, 2, 3, 4, 5].map((i) => <th key={i} className="number">{t('dayN', { n: i })}</th>)}{canWrite && <th />}</tr></thead>
               <tbody>{shown.map((r) => (
                 <tr key={r.tag}><td className="number"><strong>{r.rank ?? '–'}</strong></td><td><Tag tag={r.tag} /></td>
-                  <td className="number">{r.score === null ? <span className="quiet">{t('notCalculable')}</span> : n(Math.round(r.score * 100) / 100)}</td>
+                  <td className="number">{r.score === null ? <span className="quiet">{t('notCalculable')}</span> : score(r.score)}</td>
                   <td className="number">{n(r.points)}</td><td className="number">{n(r.base_power)}</td><td className="number">{n(r.base_members)}</td>
                   {[0, 1, 2, 3, 4].map((i) => <td key={i} className="number">{n(r.days[i] ?? null)}</td>)}
                   {canWrite && <td className="actions"><button onClick={() => { setEditing(r); scrollTo(0, 0); }}>{t('baseValues')}</button></td>}</tr>
@@ -73,6 +73,49 @@ export function Ranking({ canWrite, napTags }: { canWrite: boolean; napTags: str
           </>
         );
       }}</Loaded>
+    </>
+  );
+}
+
+type Measure = 'score' | 'points' | 'base_power';
+
+// Bars instead of numbers, for the overview. After a switch the rows glide to their new places.
+export function RankingBars({ rows }: { rows: (KvkResult & { score: number | null })[] }) {
+  const { t, score, short } = useT();
+  const [measure, setMeasure] = useState<Measure>('score');
+  const list = useRef<HTMLOListElement>(null);
+  const before = useRef(new Map<Element, number>());
+  const sorted = [...rows].sort((a, b) => (b[measure] ?? -1) - (a[measure] ?? -1) || a.tag.localeCompare(b.tag));
+  const most = Math.max(...rows.map((r) => r[measure] ?? 0));
+
+  const change = (next: Measure) => {
+    // Where the rows are seen now, even in the middle of a movement.
+    before.current = new Map([...list.current!.children].map((row) => [row, row.getBoundingClientRect().top]));
+    setMeasure(next);
+  };
+  useLayoutEffect(() => {
+    const rowsNow = [...list.current!.children];
+    rowsNow.forEach((row) => row.getAnimations().forEach((a) => a.cancel()));
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    for (const row of rowsNow) {
+      const old = before.current.get(row);
+      const by = old === undefined ? 0 : old - row.getBoundingClientRect().top;
+      if (by) row.animate([{ transform: `translateY(${by}px)` }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.77, 0, .175, 1)' });
+    }
+  }, [measure]);
+
+  const text = (value: number | null) => (value === null ? t('notCalculable') : measure === 'score' ? score(value) : short(value));
+  return (
+    <>
+      <div className="title sub"><h2><a href="#/ranking">{t('kvkRanking')}</a></h2>
+        <Choice label={t('sortBy')} value={measure} onChange={change} options={[{ value: 'score', label: t('score') }, { value: 'points', label: t('points') }, { value: 'base_power', label: t('power') }]} />
+      </div>
+      <ol className="bars" ref={list}>{sorted.map((r, i) => (
+        <li key={r.tag}>
+          <span className="place">{i + 1}</span><span><Tag tag={r.tag} /> <span className="quiet">{r.name}</span></span><span>{text(r[measure])}</span>
+          <div><i style={{ transform: `scaleX(${most ? (r[measure] ?? 0) / most : 0})` }} /></div>
+        </li>
+      ))}</ol>
     </>
   );
 }
