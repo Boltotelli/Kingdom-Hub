@@ -85,3 +85,29 @@ export function parsePlayerKingdom(body: unknown, id: number) {
   if (Number(answered) !== id) throw new Error('Profile belongs to another player');
   return { id, kingdom_id: count(player.kid) || null, observed_at: time(player.detail_updated_at) ?? time(player.last_seen_at) };
 }
+
+// Everybody who took the throne of this kingdom. A ruler from another kingdom counts for none of our alliances.
+export function parseReigns(body: unknown, kingdom: number) {
+  const kings = isObject(body) && isObject(body.throne) && Array.isArray(body.throne.kings) ? body.throne.kings.filter(isObject) : [];
+  return kings.filter((k) => k.throne_kid === kingdom && time(k.appointed_at)).map((k) => ({
+    kind: k.high_king === true ? 'supreme_king' : 'king',
+    alliance_tag: k.occupant_kid === kingdom ? text(k.alliance_abbr) : null,
+    holder_name: text(k.nick_name)?.slice(0, 60) ?? null,
+    starts_at: time(k.appointed_at),
+  }));
+}
+
+// Points of our alliances in the preparation, in total and for each of the five days.
+export function parseKvkPoints(body: unknown, kingdom: number) {
+  if (!isObject(body) || body.kid !== kingdom || !Array.isArray(body.day_schedule) || !isObject(body.total)) throw new Error('KvK points have an unknown format');
+  const starts_at = isObject(body.day_schedule[0]) ? time(body.day_schedule[0].begin_ts) : null;
+  if (!starts_at) throw new Error('KvK points have no dates');
+  const own = (list: unknown) => (Array.isArray(list) ? list.filter(isObject).filter((row) => row.kid === kingdom && text(row.abbr)) : []);
+  const days = Array.isArray(body.days) ? body.days.filter(isObject) : [];
+  const rows = own(body.total.alliance).map((row) => ({
+    tag: text(row.abbr)!, name: text(row.name), points: count(row.score),
+    days: [1, 2, 3, 4, 5].map((day) => count(own(days.find((d) => d.day === day)?.alliance).find((r) => r.abbr === row.abbr)?.score)),
+  }));
+  const updated = typeof body.updated_at === 'string' && !Number.isNaN(Date.parse(body.updated_at)) ? body.updated_at : null;
+  return { season: { starts_at, opponent: count(body.opponent), updated_at: updated }, rows };
+}

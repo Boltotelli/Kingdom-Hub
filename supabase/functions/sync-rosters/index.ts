@@ -1,6 +1,8 @@
-// Imports alliance rosters, the king, the event dates and transfers from MightPulse. Started every 15 minutes by the database, or by hand.
+// Imports alliance rosters, the kings, KvK points, event dates and transfers from MightPulse. Started every 15 minutes by the database, or by hand.
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
-import { parseAllianceList, parseEvents, parseKingdom, parsePlayerKingdom, parseRoster, parseTransferWindow } from '../../../src/lib/mightpulse.ts';
+import {
+  parseAllianceList, parseEvents, parseKingdom, parseKvkPoints, parsePlayerKingdom, parseReigns, parseRoster, parseTransferWindow,
+} from '../../../src/lib/mightpulse.ts';
 
 const API = 'https://mightpulse.com/api';
 const ROSTERS_PER_RUN = 10; // About 100 alliances once a day plus five NAP alliances once an hour.
@@ -62,9 +64,14 @@ async function importRosters(db: any, kingdom: number, runId: number) {
     const info = await db.from('kingdom_info').select('observed_at').eq('kingdom_id', kingdom).maybeSingle();
     if (!info.data || Date.parse(info.data.observed_at) < Date.now() - 55 * 60_000) {
       try {
-        const page = parseKingdom(await getJson(`kingdoms/${kingdom}`), kingdom);
+        const body = await getJson(`kingdoms/${kingdom}`);
+        const page = parseKingdom(body, kingdom);
         const events = parseEvents(await getJson(`kingdoms/${kingdom}/events`));
         await call('save_kingdom_info', { p_kingdom: kingdom, p_info: page, p_events: events });
+        await call('start_kvk_season', { p_kingdom: kingdom });
+        await call('save_reigns', { p_kingdom: kingdom, p_rows: parseReigns(body, kingdom) });
+        const kvk = parseKvkPoints(await getJson(`kvk/ranks/${kingdom}`), kingdom);
+        await call('save_kvk_points', { p_kingdom: kingdom, p_season: kvk.season, p_rows: kvk.rows });
         const transfers = parseTransferWindow(await getJson('transfer-predictions'));
         if (transfers) await call('save_transfer_window', { p_window: transfers });
       } catch (error) {
