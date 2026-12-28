@@ -44,32 +44,19 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   return <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
 }
 
-// Every alliance gets its own coat of arms, drawn from its exact tag. PxL and pxl therefore look different.
-// Heraldry pairs one metal with one colour, which also keeps the contrast high.
-const metals = ['#e9e4d4', '#e0a92e'];
-const colours = ['#1d4f7c', '#a62b2f', '#2c6b46', '#63397a', '#2b2f38'];
-const divisions = [
-  'M20 0h20v46H20z', 'M0 0h40v20H0z', 'M0 0h40L0 40z', 'M20 14 40 34v12H0V34z', 'M0 0h20v21H0zM20 21h20v25H20z',
-  'M13 0h14v46H13z', 'M0 14h40v13H0z', 'M0 0h9l31 31v11L0 4z', 'M15 0h10v15h15v10H25v21H15V25H0V15h15z',
-];
-export function Shield({ tag, size = 28 }: { tag: string; size?: number }) {
-  let hash = 2166136261;
-  for (const char of tag) hash = Math.imul(hash ^ char.codePointAt(0)!, 16777619) >>> 0;
-  hash = (hash ^ (hash >>> 15)) >>> 0;
-  const metal = metals[hash % 2]!, colour = colours[(hash >>> 3) % 5]!, division = divisions[(hash >>> 7) % 9]!;
-  const id = `shield-${[...tag].map((c) => c.codePointAt(0)!.toString(16)).join('-')}`;
-  const outline = 'M2 2h36v22c0 11-8 17-18 21C10 41 2 35 2 24z';
+// Exact spelling matters: PxL and pxl are two alliances.
+export const Tag = ({ tag }: { tag: string | null }) => (tag ? <span className="tag">{tag}</span> : <span className="quiet">–</span>);
+
+// A few choices side by side. The marker slides to the chosen one.
+export function Choice<T extends string>({ label, options, value, onChange }: { label: string; options: { value: T; label: string }[]; value: T; onChange: (value: T) => void }) {
+  const index = options.findIndex((o) => o.value === value);
   return (
-    <svg className="shield" width={size} height={size * 1.15} viewBox="0 0 40 46" aria-hidden="true">
-      <clipPath id={id}><path d={outline} /></clipPath>
-      <g clipPath={`url(#${id})`}><path d="M0 0h40v46H0z" fill={colour} /><path d={division} fill={metal} /></g>
-      <path d={outline} fill="none" stroke="var(--ink)" strokeWidth="1.5" />
-    </svg>
+    <div className="choice" role="group" aria-label={label} style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}>
+      <span className="marker" style={{ width: `calc((100% - 6px) / ${options.length})`, transform: `translateX(${index * 100}%)` }} />
+      {options.map((o) => <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>{o.label}</button>)}
+    </div>
   );
 }
-
-export const Tag = ({ tag }: { tag: string | null }) =>
-  tag ? <span className="tag"><Shield tag={tag} size={18} />{tag}</span> : <span className="quiet">–</span>;
 
 export function downloadCsv(name: string, rows: Cell[][]) {
   const link = document.createElement('a');

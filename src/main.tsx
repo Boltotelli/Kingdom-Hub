@@ -1,5 +1,4 @@
-import '@fontsource-variable/hanken-grotesk';
-import '@fontsource/grenze/600.css';
+import '@fontsource-variable/onest';
 import './styles.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

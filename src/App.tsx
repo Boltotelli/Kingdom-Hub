@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { db, KINGDOM, loadKingdom, rpc, type Kingdom, type Me } from './api.ts';
 import { dictionaries, Language, languageNames, useT, type Key } from './i18n.tsx';
+import { Crest, Icon } from './icons.tsx';
 import { Accounts } from './pages/Accounts.tsx';
 import { Bans } from './pages/Bans.tsx';
 import { Buildings } from './pages/Buildings.tsx';
@@ -15,7 +17,7 @@ import { Ranking } from './pages/Ranking.tsx';
 import { AccountLink, SignIn } from './pages/SignIn.tsx';
 import { Player, Players } from './pages/Players.tsx';
 import { Alliances, Log, Modules, Sync } from './pages/Settings.tsx';
-import { Loaded, Shield, useLoad } from './ui.tsx';
+import { Loaded, useLoad } from './ui.tsx';
 
 function useRoute() {
   const read = () => location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
@@ -120,29 +122,79 @@ function Shell({ kingdom, reload, languages, language, choose }: ShellProps) {
     );
   }
 
+  const shown = pages.filter((p) => p.show);
+  const intern = ['players', 'redeemer', 'sync', 'accounts', 'alliances', 'modules', 'discord', 'log'];
+  // The bar on phones has room for three pages. The others are behind "More".
+  const first = ['', 'calendar', 'ranking'].filter((path) => shown.some((p) => p.path === path));
+  const dock = [...first, ...shown.map((p) => p.path).filter((path) => !first.includes(path))].slice(0, 3);
+  const link = ({ path, label }: (typeof pages)[number]) => (
+    <a key={path} href={`#/${path}`} aria-current={page === path ? 'page' : undefined}><Icon name={path} />{t(label)}</a>
+  );
+  const settings = (
+    <>
+      {languages.length > 1 && (
+        <select aria-label={t('language')} value={language} onChange={(e) => choose(e.target.value)}>
+          {languages.map((code) => <option key={code} value={code}>{languageNames[code]}</option>)}
+        </select>
+      )}
+      <ThemeButton />
+      {signedIn
+        ? <button className="plain" onClick={() => db.auth.signOut({ scope: 'local' })}>{t('signOut')}{me && ` (${me.username})`}</button>
+        : <a className="button primary" href="#/login">{t('signIn')}</a>}
+    </>
+  );
+  const brand = <a className="brand" href="#/"><Crest /><span>Kingdom Hub<small>{t('kingdom')} {KINGDOM}</small></span></a>;
+
   return (
     <div className="shell">
       <header className="rail">
-        <a className="brand" href="#/"><Shield tag={`K${KINGDOM}`} size={30} /><span>Kingdom Hub</span></a>
-        <nav aria-label="Kingdom Hub">
-          {pages.filter((p) => p.show).map((p) => (
-            <a key={p.path} href={`#/${p.path}`} aria-current={page === p.path ? 'page' : undefined}>{t(p.label)}</a>
-          ))}
-        </nav>
-        <div className="rail-foot">
-          {languages.length > 1 && (
-            <select aria-label={t('language')} value={language} onChange={(e) => choose(e.target.value)}>
-              {languages.map((code) => <option key={code} value={code}>{languageNames[code]}</option>)}
-            </select>
-          )}
-          <ThemeButton />
-          {signedIn
-            ? <button onClick={() => db.auth.signOut({ scope: 'local' })}>{t('signOut')}{me && ` (${me.username})`}</button>
-            : <a className="button" href="#/login">{t('signIn')}</a>}
-        </div>
+        {brand}
+        <Rail current={page} label={t('overview')}>
+          {shown.filter((p) => !intern.includes(p.path)).map(link)}
+          {shown.some((p) => intern.includes(p.path)) && <span className="group">{t('administration')}</span>}
+          {shown.filter((p) => intern.includes(p.path)).map(link)}
+        </Rail>
+        <div className="rail-foot">{settings}</div>
       </header>
-      <main>{content()}</main>
+      <header className="top">{brand}</header>
+      <main><div className="page" key={page}>{content()}</div></main>
+      <nav className="dock" aria-label={t('overview')}>
+        {dock.map((path) => link(shown.find((p) => p.path === path)!))}
+        <More key={page} active={!dock.includes(page)}>
+          <nav aria-label={t('more')}>{shown.filter((p) => !dock.includes(p.path)).map(link)}</nav>
+          <div className="rail-foot">{settings}</div>
+        </More>
+      </nav>
     </div>
+  );
+}
+
+// The marker slides from the old page to the new one, so it is clear where you came from.
+function Rail({ current, label, children }: { current: string; label: string; children: React.ReactNode }) {
+  const nav = useRef<HTMLElement>(null);
+  const marker = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const link = nav.current!.querySelector<HTMLElement>('[aria-current]');
+    marker.current!.hidden = !link;
+    if (link) marker.current!.style.transform = `translateY(${link.offsetTop}px)`;
+  });
+  return <nav ref={nav} aria-label={label} data-page={current}><span ref={marker} className="marker" />{children}</nav>;
+}
+
+function More({ active, children }: { active: boolean; children: React.ReactNode }) {
+  const { t } = useT();
+  const drawer = useRef<HTMLDialogElement>(null);
+  const close = () => drawer.current?.close();
+  return (
+    <>
+      <button className="plain" aria-haspopup="dialog" data-active={active || undefined} onClick={() => drawer.current?.showModal()}><Icon name="more" />{t('more')}</button>
+      <dialog ref={drawer} className="drawer" aria-label={t('more')} onClick={(event) => {
+        // A click on the dialog itself is one on the dimmed page behind it. Links close it too.
+        if (event.target === drawer.current || (event.target as Element).closest('a')) close();
+      }}>
+        <div>{children}<button className="plain" onClick={close}>{t('close')}</button></div>
+      </dialog>
+    </>
   );
 }
 
@@ -150,11 +202,26 @@ function ThemeButton() {
   const { t } = useT();
   const [theme, setTheme] = useState(document.documentElement.dataset.theme);
   const next = theme === 'dark' ? 'light' : 'dark';
+  // There are two of these buttons, one for wide screens and one for phones.
+  useEffect(() => {
+    const update = () => setTheme(document.documentElement.dataset.theme);
+    addEventListener('themechange', update);
+    return () => removeEventListener('themechange', update);
+  }, []);
   return (
-    <button onClick={() => {
-      document.documentElement.dataset.theme = next;
-      localStorage.setItem('theme', next);
-      setTheme(next);
-    }}>{t(next === 'dark' ? 'useDark' : 'useLight')}</button>
+    <button className="plain" onClick={(event) => {
+      const root = document.documentElement;
+      const { left, top } = event.currentTarget.getBoundingClientRect();
+      root.style.setProperty('--x', `${left + 22}px`);
+      root.style.setProperty('--y', `${top + 22}px`);
+      const change = () => flushSync(() => {
+        root.dataset.theme = next;
+        localStorage.setItem('theme', next);
+        dispatchEvent(new Event('themechange'));
+      });
+      // The new colours spread from the button. Browsers without view transitions switch at once.
+      if ('startViewTransition' in document) document.startViewTransition(change);
+      else change();
+    }}><Icon name={next} />{t(next === 'dark' ? 'useDark' : 'useLight')}</button>
   );
 }
