@@ -58,7 +58,7 @@ export function KvkMinisters({ canRead, canWrite, admin }: { canRead: boolean; c
 function Schedule({ slots, start }: { slots: Slot[]; start: number }) {
   const { t, day } = useT();
   return (
-    <div className="schedule">{ALL_DAYS.filter((x) => slots.some((s) => s.day === x)).map((x) => (
+    <div className="minister-times">{ALL_DAYS.filter((x) => slots.some((s) => s.day === x)).map((x) => (
       <section key={x}>
         <h3>{t(`kvkDay_${x}`)}<small className="quiet"> {day(start + (x - 1) * DAY)}</small></h3>
         <ol>{slots.filter((s) => s.day === x).map((s) => <li key={s.slot}><time>{slotTime(s.slot)}–{slotTime(s.slot + 1)}</time><span>{s.player_name}</span><Tag tag={s.alliance_tag} /></li>)}</ol>

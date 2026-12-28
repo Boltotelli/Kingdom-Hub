@@ -295,13 +295,6 @@ button.event { text-decoration: underline; text-decoration-color: var(--line); t
   .panel { padding: 1.25rem 1.1rem; }
   .ranked .choice { width: 100%; }
 
-  .days { display: none; }
-  .schedule { padding: .9rem .6rem; }
-  .spans, .week { grid-template-columns: minmax(0, 1fr); }
-  .spans li { grid-column: 1 !important; }
-  .span small { display: block; }
-  .day:not(:has(li)) { display: none; }
-  .day h2 { position: static; width: auto; height: auto; clip-path: none; font-size: 1rem; margin: .75rem .65rem .25rem; }
   .duty li, .duty dl > div { grid-template-columns: minmax(0, 1fr); }
 
   .dock {
@@ -311,6 +304,17 @@ button.event { text-decoration: underline; text-decoration-color: var(--line); t
   .dock > a, .dock > button { display: grid; justify-items: center; align-content: center; gap: .1rem; min-height: 3.3rem; padding: .3rem .1rem; border-radius: 13px; color: var(--quiet); font-size: .8rem; line-height: 1.25; text-align: center; text-decoration: none; transition: transform 160ms var(--ease-out); }
   .dock > a:active, .dock > button:active { transform: scale(.95); }
   .dock > [aria-current], .dock > [data-active] { color: var(--gold-text); font-weight: 600; }
+}
+
+/* Below this width a day is too narrow for the names, so the week becomes a list. */
+@media (max-width: 70rem) {
+  .days { display: none; }
+  .schedule { padding: .9rem .6rem; }
+  .spans, .week { grid-template-columns: minmax(0, 1fr); }
+  .spans li { grid-column: 1 !important; }
+  .span small { display: block; }
+  .day:not(:has(li)) { display: none; }
+  .day h2 { position: static; width: auto; height: auto; clip-path: none; font-size: 1rem; margin: .75rem .65rem .25rem; }
 }
 
 /* The other pages on phones. It leaves the way it came, a little faster. */
@@ -364,11 +368,11 @@ button.event { text-decoration: underline; text-decoration-color: var(--line); t
 .times span { display: grid; place-items: center; min-height: 2.5rem; border-radius: 8px; background: var(--raise); box-shadow: inset 0 0 0 1px var(--line); transition: background-color 160ms ease; }
 .times input:checked + span { background: var(--gold); color: var(--gold-ink); font-weight: 600; box-shadow: none; }
 .times input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 2px; }
-.schedule { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 0 2rem; }
-.schedule h3 small { display: block; font-weight: 400; font-size: .9rem; }
-.schedule ol { list-style: none; margin: 0; padding: 0; }
-.schedule li { display: grid; grid-template-columns: 7rem 1fr auto; gap: .75rem; padding: .45rem 0; border-top: 1px solid var(--line); align-items: baseline; overflow-wrap: anywhere; }
-.schedule time { color: var(--quiet); }
+.minister-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 0 2rem; }
+.minister-times h3 small { display: block; font-weight: 400; font-size: .9rem; }
+.minister-times ol { list-style: none; margin: 0; padding: 0; }
+.minister-times li { display: grid; grid-template-columns: 7rem 1fr auto; gap: .75rem; padding: .45rem 0; border-top: 1px solid var(--line); align-items: baseline; overflow-wrap: anywhere; }
+.minister-times time { color: var(--quiet); }
 
 /* Planner for the Flamedragon Tyrant. Palace, Aerie and Pyro keep their colours everywhere, also in the pictures. */
 :root { --palace: #ef8a72; --aerie: #82b6ea; --pyro: #93d3ae; }
