@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { KINGDOM, loadCalendar, rpc, type Kingdom, type KingdomEvent, type Me } from '../api.ts';
+import { KINGDOM, loadCalendar, rpc, type Kingdom, type Me } from '../api.ts';
 import { useT, type Key, type Translate } from '../i18n.tsx';
-import { conflicts, DAY, weekStart, type Occurrence, type Series } from '../lib/calendar.ts';
+import { conflicts, DAY, weekStart, type KingdomEvent, type Occurrence, type Series } from '../lib/calendar.ts';
 import { downloadCsv, Field, fromInput, Loaded, Shield, TimeInput, useAction, useLoad } from '../ui.tsx';
 
 const KINDS = ['bear_trap', 'swordland', 'summit_league', 'tri_alliance', 'other'];
+const TURNS: Record<string, number> = { bear_trap: 2, swordland: 14, tri_alliance: 28 };
 const ROUNDS = ['Qualifier 1', 'Qualifier 2', 'Qualifier 3', 'Qualifier 4', 'Championship 1', 'Championship 2', 'Championship 3', 'Final'];
 
 export function eventName(s: Series, t: Translate) {
@@ -50,7 +51,7 @@ export function Calendar({ me, kingdom, canWrite }: Props) {
               </select>
               <button onClick={() => downloadCsv(`calendar-${KINGDOM}-${new Date(monday).toISOString().slice(0, 10)}`, [
                 ['Start (UTC)', 'End (UTC)', 'Alliance', 'Event', 'Status'],
-                ...spans.map((e) => [e.starts_at, e.ends_at, null, e.name, null]),
+                ...spans.map((e) => [e.starts_at, e.ends_at, null, e.name, e.expected ? t('expected') : null]),
                 ...shown.map((o) => [new Date(o.start).toISOString(), new Date(o.end).toISOString(), tagOf(o.series.alliance_id) ?? null, eventName(o.series, t), o.cancelled ? t('cancelled') : o.moved ? t('moved') : null]),
               ])}>{t('exportCsv')}</button>
               {(admin ? canWrite : mayEdit(me?.alliance_id ?? null)) && <button className="primary" onClick={() => setOpen('new')}>{t('newEvent')}</button>}
@@ -60,6 +61,7 @@ export function Calendar({ me, kingdom, canWrite }: Props) {
             {open === 'new' && <EventForm key="new" old={null} me={me!} admin={admin} kingdom={kingdom} busy={busy} cancel={() => setOpen(null)}
               save={(data) => act(() => rpc('save_event', { p_kingdom: KINGDOM, p_id: null, p_data: data }))} />}
             {open && open !== 'new' && <Details key={`${open.series.id}/${open.regular}`} o={open} me={me!} admin={admin} kingdom={kingdom} busy={busy} close={() => setOpen(null)} act={act} />}
+            {spans.some((e) => e.expected) && <p className="quiet">{t('expectedHint')}</p>}
             <Spans events={spans} monday={monday} />
             <div className="week">{Array.from({ length: 7 }, (_, i) => monday + i * DAY).map((date) => (
               <section key={date} className={date === today ? 'day today' : 'day'}>
@@ -90,13 +92,13 @@ export function Calendar({ me, kingdom, canWrite }: Props) {
 
 // Events of the whole kingdom usually last for days, so they lie across the week.
 function Spans({ events, monday }: { events: KingdomEvent[]; monday: number }) {
-  const { d } = useT();
+  const { t, d } = useT();
   if (!events.length) return null;
   return (
     <ul className="spans">{events.map((e) => {
       const from = Math.max(0, Math.floor((Date.parse(e.starts_at) - monday) / DAY));
       const to = Math.min(7, Math.ceil((Date.parse(e.ends_at) - monday) / DAY));
-      return <li key={`${e.source_id}/${e.starts_at}`} style={{ gridColumn: `${from + 1} / ${to + 1}` }} title={`${d(e.starts_at)} – ${d(e.ends_at)}`}>{e.name}<small>{d(e.starts_at)} – {d(e.ends_at)}</small></li>;
+      return <li key={`${e.name}/${e.starts_at}`} className={e.expected ? 'expected' : undefined} style={{ gridColumn: `${from + 1} / ${to + 1}` }} title={`${d(e.starts_at)} – ${d(e.ends_at)}`}>{e.name}{e.expected && ` (${t('expected')})`}<small>{d(e.starts_at)} – {d(e.ends_at)}</small></li>;
     })}</ul>
   );
 }
@@ -167,7 +169,7 @@ function EventForm({ old, me, admin, kingdom, busy, save, cancel, children }: Fo
       {kind === 'summit_league' && <Field label={t('round')}><select name="round" defaultValue={old?.round ?? ''}><option value="">–</option>{ROUNDS.map((r) => <option key={r}>{r}</option>)}</select></Field>}
       <TimeInput name="start" label={t('start')} value={old?.starts_at ?? null} required />
       <Field label={t('duration')}><input key={kind} name="duration" type="number" min={5} max={10080} required defaultValue={old?.duration_minutes ?? (bear ? 30 : 60)} /></Field>
-      <Field label={t('repeats')}><select key={kind} name="every" defaultValue={old ? old.every_days ?? '' : bear ? 2 : ''}>
+      <Field label={t('repeats')}><select key={kind} name="every" defaultValue={old ? old.every_days ?? '' : TURNS[kind] ?? ''}>
         <option value="">{t('once')}</option><option value="1">{t('everyDay')}</option>
         {[2, 7, 14, 28].map((n) => <option key={n} value={n}>{t('everyDays', { n })}</option>)}
       </select></Field>

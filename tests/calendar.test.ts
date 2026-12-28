@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { conflicts, DAY, kvkPhase, occurrences, weekStart, type Series } from '../src/lib/calendar.ts';
+import { conflicts, DAY, expectedEvents, kvkPhase, occurrences, weekStart, type Series } from '../src/lib/calendar.ts';
 import { parseEvents, parseKingdom } from '../src/lib/mightpulse.ts';
 
 const at = (text: string) => Date.parse(`${text}:00Z`);
@@ -59,4 +59,20 @@ test('king, opponent and events from the source', () => {
   const event = { id: 5, name: 'Sanctuary Battle', begin_ts: 1798502400, end_ts: 1798848000 };
   assert.equal(parseEvents({ categories: [{ name: 'Deals', events: [event] }, { name: 'Events', events: [event, { id: 6 }] }] }).length, 1);
   assert.throws(() => parseEvents({ categories: [] }));
+});
+
+test('kingdom events return in their cycle until the source lists them', () => {
+  const now = at('2027-02-10T12:00');
+  const event = (name: string, start: string, days = 2) => ({ name, starts_at: `${start}T00:00:00Z`, ends_at: new Date(at(`${start}T00:00`) + days * DAY).toISOString() });
+  const known = [
+    event('Kingdom of Power', '2027-01-23', 10), event('Officer Project', '2027-02-01'), event('Officer Project', '2027-02-05'),
+    event('Alliance Championship', '2027-02-08', 7), event('Special', '2027-02-09'), event('Seen twice', '2027-01-10'), event('Seen twice', '2027-02-07'),
+    event('Kingdom Transfer', '2027-02-08', 7), event('Hero Roulette', '2027-01-15'), event('Hero Roulette', '2027-02-13'),
+  ];
+  const names = (from: string, days: number) => expectedEvents(known, at(`${from}T00:00`), at(`${from}T00:00`) + days * DAY, now)
+    .map((e) => `${e.name} ${e.starts_at.slice(5, 10)}`).sort();
+  assert.deepEqual(names('2027-02-08', 7), []); // Hero Roulette is already listed for the 13th.
+  assert.deepEqual(names('2027-02-22', 7), ['Alliance Championship 02-22', 'Kingdom of Power 02-20']);
+  assert.deepEqual(names('2027-03-01', 7), ['Alliance Championship 03-01', 'Kingdom of Power 02-20', 'Officer Project 03-01', 'Officer Project 03-05', 'Seen twice 03-07']);
+  assert.deepEqual(names('2027-03-29', 7).filter((n) => n.startsWith('Officer')), ['Officer Project 03-29', 'Officer Project 04-02']);
 });

@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { occurrences, type Exception, type Series } from './lib/calendar.ts';
+import { DAY, expectedEvents, occurrences, type Exception, type KingdomEvent, type Series } from './lib/calendar.ts';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string;
 const key = import.meta.env.VITE_SUPABASE_KEY as string;
@@ -46,13 +46,16 @@ export async function loadCalendar(from: number, to: number) {
   const [series, events] = await Promise.all([
     ok(db.from('event_series').select('id, alliance_id, kind, title, slot, round, starts_at, duration_minutes, every_days, ends_at, event_exceptions(series_id, occurrence, new_start)')
       .eq('kingdom_id', KINGDOM).lt('starts_at', new Date(to + 56 * 86_400_000).toISOString())),
-    ok(db.from('kingdom_events').select('source_id, name, starts_at, ends_at').eq('kingdom_id', KINGDOM)
-      .lt('starts_at', new Date(to).toISOString()).gt('ends_at', new Date(from).toISOString()).order('starts_at').order('name')),
+    // The last eight weeks show which events return.
+    ok(db.from('kingdom_events').select('name, starts_at, ends_at').eq('kingdom_id', KINGDOM)
+      .gt('ends_at', new Date(Math.min(from, Date.now() - 57 * DAY)).toISOString())),
   ]);
   const list = series as unknown as (Series & { event_exceptions: Exception[] })[];
-  return { occurrences: occurrences(list, list.flatMap((s) => s.event_exceptions), from, to), events: events as KingdomEvent[] };
+  const known = events as KingdomEvent[];
+  const shown = [...known.filter((e) => Date.parse(e.starts_at) < to && Date.parse(e.ends_at) > from), ...expectedEvents(known, from, to, Date.now())]
+    .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || a.name.localeCompare(b.name));
+  return { occurrences: occurrences(list, list.flatMap((s) => s.event_exceptions), from, to), events: shown };
 }
-export interface KingdomEvent { source_id: number; name: string; starts_at: string; ends_at: string }
 
 export async function accountLink(body: { token: string; password?: string }): Promise<{ username: string; is_new?: boolean }> {
   const response = await fetch(`${url}/functions/v1/account-link`, {
