@@ -46,7 +46,8 @@ export function Redeemer({ me, kingdom, canWrite }: { me: Me | null; kingdom: Ki
             )}
             {!settings.sending && admin && <p className="quiet">{t('twoRedeemers')}</p>}
             {settings.last_check_at && <p className="quiet">{t('lastSearch', { time: d(settings.last_check_at) })}</p>}
-            {[settings.check_error, settings.send_error].filter(Boolean).map((error) => <p key={error} className="notice bad">{error}</p>)}
+            {settings.check_error && <p className="notice bad">{t('searchFailed', { error: settings.check_error })}</p>}
+            {settings.send_error && <p className="notice bad">{t('sendFailed', { error: settings.send_error })}</p>}
 
             <h2>{t('codes')}</h2>
             {admin && (

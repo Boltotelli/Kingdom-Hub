@@ -103,7 +103,7 @@ export function PlayerPicker({ module, value, onChange }: { module: string; valu
   if (value) return <p className="picked"><strong>{value.name}</strong> <span className="quiet">{value.alliance_tag} {value.id}</span> <button type="button" onClick={() => onChange(null)}>{t('changePlayer')}</button></p>;
   return (
     <div className="picker">
-      <Field label={t('playerName')} hint={t('pickerHint')}><input type="search" value={text} onChange={(e) => setText(e.target.value)} autoFocus /></Field>
+      <Field label={t('playerName')} hint={t('pickerHint')}><input type="search" value={text} onChange={(e) => setText(e.target.value)} /></Field>
       {found?.length === 0 && <p className="quiet" role="status">{t('nobodyFound')}</p>}
       {found && found.length > 0 && <ul>{found.map((p) => <li key={p.id}><button type="button" onClick={() => { setText(''); onChange(p); }}>{p.name} <span className="quiet">{p.alliance_tag} {p.id}</span></button></li>)}</ul>}
     </div>

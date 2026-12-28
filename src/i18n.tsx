@@ -285,7 +285,7 @@ const en = {
   removeMinister: 'Remove minister',
   asLastTime: 'As last time: {name}',
   noMinisterEvents: 'No events that need ministers in the next two weeks. They come from the calendar.',
-  noMinisterFree: 'No minister free, a more important event needs them.',
+  noMinisterFree: 'No minister free, another event has them at that time.',
   changePlayer: 'Change',
   pickerHint: 'Type at least two letters of the name, or the player ID.',
   nobodyFound: 'Nobody found in this kingdom.',
@@ -327,6 +327,8 @@ const en = {
   onlyOwnAlliance: 'You can only change players of your own alliance.',
   problems: 'Not redeemed',
   err_code_invalid: 'A code has 2 to 80 letters, digits, hyphens or underscores.',
+  searchFailed: 'The search for codes failed: {error}',
+  sendFailed: 'Redeeming is paused for a moment: {error}',
 };
 export type Key = keyof typeof en;
 
@@ -615,7 +617,7 @@ const de: Record<Key, string> = {
   removeMinister: 'Minister entfernen',
   asLastTime: 'Wie beim letzten Mal: {name}',
   noMinisterEvents: 'In den nächsten zwei Wochen gibt es keine Events mit Ministern. Sie kommen aus dem Kalender.',
-  noMinisterFree: 'Kein Minister frei, ein wichtigeres Event braucht sie.',
+  noMinisterFree: 'Kein Minister frei, ein anderes Event hat sie zu dieser Zeit.',
   changePlayer: 'Ändern',
   pickerHint: 'Gib mindestens zwei Buchstaben des Namens oder die Spieler-ID ein.',
   nobodyFound: 'In diesem Kingdom wurde niemand gefunden.',
@@ -657,6 +659,8 @@ const de: Record<Key, string> = {
   onlyOwnAlliance: 'Du kannst nur Spieler deiner eigenen Allianz ändern.',
   problems: 'Nicht eingelöst',
   err_code_invalid: 'Ein Code besteht aus 2 bis 80 Buchstaben, Ziffern, Binde- oder Unterstrichen.',
+  searchFailed: 'Die Suche nach Codes ist fehlgeschlagen: {error}',
+  sendFailed: 'Das Einlösen macht kurz Pause: {error}',
 };
 
 export const dictionaries: Record<string, Record<Key, string>> = { en, de };

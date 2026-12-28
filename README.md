@@ -1,6 +1,6 @@
 # Kingdom Hub
 
-Web app for the alliances of Kingshot Kingdom 1129. It contains accounts and rights, the player list with its automatic import, the overview page, the NAP laws, bans and the weekly calendar.
+Web app for the alliances of Kingshot Kingdom 1129. It contains accounts and rights, the player list with its automatic import, the overview page, the NAP laws, bans, the weekly calendar, the castle rotation, the KvK ranking, sanctuaries and fortresses, event ministers and gift codes.
 
 ## How it works
 
@@ -12,6 +12,11 @@ Web app for the alliances of Kingshot Kingdom 1129. It contains accounts and rig
 - **Laws**: edited as drafts and published together. Every earlier version stays in the archive.
 - **Bans**: against a player ID or an alliance. The status is computed at every read, so a ban ends on time without a job. If a player leaves the kingdom, the bans rest. As soon as the import finds the player in a roster again, they apply again. Violations, warnings, internal notes and pictures that were not released stay internal.
 - **Calendar**: weeks start on Monday 00:00 UTC. Changing a running series ends it and continues as a new one, so past dates stay as they were. Overlaps between alliances only cause a warning. Kingdom events repeat in a fixed cycle, mostly 28 days, so the calendar shows future ones as expected until the source lists them. Castle Battle and KvK Castle Battle take turns every second Saturday. Transfer windows have no fixed cycle and are never guessed.
+- **Castle rotation**: while an alliance of the rotation rules, every member is owed an equal share of that time. Whoever is furthest behind is proposed next. King, Supreme King and Transfer Manager have separate accounts. Imported kings count only after somebody confirmed their alliance. The count starts with the Castle Battle on 16 January 2027.
+- **KvK ranking**: preparation points divided by power^0.7 × members^0.3. Power and members are kept as they were at the start of the preparation.
+- **Sanctuaries and fortresses**: the KvK ranking proposes who gets what, one after the other. Only a confirmed decision counts.
+- **Event ministers**: computed from the calendar with the priorities of the existing bot (`src/lib/ministers.ts`). Only the chosen people are stored. A NAP exclusion or minister ban removes them.
+- **Gift codes**: off until an admin starts them. Two switches, search and redeem. One job per player and code, one request every two seconds, five attempts at most. A roster older than 24 hours holds redeeming back. Needs the secret `gift_code_salt` in Supabase Vault. Only one redeemer may run for a kingdom at a time.
 
 | Role | Can do |
 | --- | --- |
