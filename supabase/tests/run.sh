@@ -18,6 +18,5 @@ for file in migrations/*.sql; do
   case $file in *_schedule.sql) continue ;; esac # needs pg_cron, pg_net and Vault
   run -f "$file"
 done
-run -o /dev/null -f tests/rights.sql
-run -o /dev/null -f tests/import.sql
+for test in rights import content transfers; do run -o /dev/null -f tests/helpers.sql -f "tests/$test.sql"; done
 echo "Database tests passed"

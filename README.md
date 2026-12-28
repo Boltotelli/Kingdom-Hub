@@ -1,13 +1,17 @@
 # Kingdom Hub
 
-Web app for the alliances of Kingshot Kingdom 1129. Stage 1 contains accounts, rights, the player list and its automatic import.
+Web app for the alliances of Kingshot Kingdom 1129. It contains accounts and rights, the player list with its automatic import, the overview page, the NAP laws, bans and the weekly calendar.
 
 ## How it works
 
 - **App**: a static React app (`src`). It has no server of its own.
 - **Data and rights**: Supabase (`supabase/migrations`). Row level security decides what an account can read. All changes go through database functions that check rights again, so hiding a button is never the protection.
 - **Accounts**: only for administration. An admin creates the account and gets a one-time link, valid for 7 days. The person opens it and sets their own password. A forgotten password works the same way. No e-mail is involved.
-- **Import**: every 15 minutes the database starts the function `sync-rosters`. It loads the rosters of the NAP alliances about once an hour and those of all other listed alliances about once a day from mightpulse.com. An incomplete answer is refused. Notes entered by hand are never touched.
+- **Import**: every 15 minutes the database starts the function `sync-rosters`. It loads the rosters of the NAP alliances about once an hour and those of all other listed alliances about once a day from mightpulse.com. An incomplete answer is refused. Notes entered by hand are never touched. King, KvK opponent, event dates and the next transfer window come along once an hour.
+- **Transfers**: players can only leave during a transfer window. From its start until three days after its end the import asks once a day for the kingdom of every player who is missing from the rosters. This uses the official MightPulse interface and needs the Edge Function secret `MIGHTPULSE_API_KEY`. People with write access can correct the result by hand.
+- **Laws**: edited as drafts and published together. Every earlier version stays in the archive.
+- **Bans**: against a player ID or an alliance. The status is computed at every read, so a ban ends on time without a job. If a player leaves the kingdom, the bans rest. As soon as the import finds the player in a roster again, they apply again. Violations, warnings, internal notes and pictures that were not released stay internal.
+- **Calendar**: weeks start on Monday 00:00 UTC. Changing a running series ends it and continues as a new one, so past dates stay as they were. Overlaps between alliances only cause a warning.
 
 | Role | Can do |
 | --- | --- |

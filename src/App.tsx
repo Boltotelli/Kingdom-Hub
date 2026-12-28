@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react';
 import { db, KINGDOM, loadKingdom, rpc, type Kingdom, type Me } from './api.ts';
 import { dictionaries, Language, languageNames, useT, type Key } from './i18n.tsx';
 import { Accounts } from './pages/Accounts.tsx';
+import { Bans } from './pages/Bans.tsx';
+import { Calendar } from './pages/Calendar.tsx';
 import { Home } from './pages/Home.tsx';
+import { Laws } from './pages/Laws.tsx';
 import { AccountLink, SignIn } from './pages/SignIn.tsx';
 import { Player, Players } from './pages/Players.tsx';
 import { Alliances, Log, Modules, Sync } from './pages/Settings.tsx';
@@ -55,15 +58,17 @@ function Shell({ kingdom, reload, languages, language, choose }: ShellProps) {
   // The database enforces all of this again. Here it only decides what is worth showing.
   const isSuper = me?.role === 'super_admin';
   const isAdmin = isSuper || me?.role === 'kingdom_admin';
-  const playersOn = kingdom.modules.some((m) => m.module === 'players' && m.enabled);
-  const level = isAdmin ? 'write' : me?.grants.players;
-  const sees = me !== null && playersOn && level !== undefined;
-  const writes = sees && level === 'write';
+  const on = (module: string) => kingdom.modules.some((m) => m.module === module && m.enabled);
+  const reads = (module: string) => me !== null && on(module) && (isAdmin || module in me.grants);
+  const writes = (module: string) => reads(module) && (isAdmin || me?.grants[module] === 'write');
 
   const pages: { path: string; label: Key; show: boolean }[] = [
     { path: '', label: 'overview', show: true },
-    { path: 'players', label: 'players', show: sees },
-    { path: 'sync', label: 'sync', show: sees },
+    { path: 'calendar', label: 'calendar', show: on('calendar') },
+    { path: 'laws', label: 'laws', show: on('laws') },
+    { path: 'bans', label: 'bans', show: on('bans') },
+    { path: 'players', label: 'players', show: reads('players') },
+    { path: 'sync', label: 'sync', show: reads('players') },
     { path: 'accounts', label: 'accounts', show: isAdmin || me?.role === 'alliance_admin' },
     { path: 'alliances', label: 'alliances', show: isSuper },
     { path: 'modules', label: 'modules', show: isSuper },
@@ -73,18 +78,22 @@ function Shell({ kingdom, reload, languages, language, choose }: ShellProps) {
 
   function content() {
     if (page === 'link') return <AccountLink key={argument} token={argument} />;
-    if (page === '') return <Home kingdom={kingdom} />;
+    const home = <Home kingdom={kingdom} canEdit={isAdmin} reload={reload} />;
+    if (page === '') return home;
+    if (open && page === 'calendar') return <Calendar me={me} kingdom={kingdom} canWrite={writes('calendar')} />;
+    if (open && page === 'laws') return <Laws canRead={reads('laws')} canWrite={writes('laws')} />;
+    if (open && page === 'bans') return <Bans canRead={reads('bans')} canWrite={writes('bans')} lawsOn={on('laws')} />;
     if (waiting) return <p className="quiet" role="status">{t('loading')}</p>;
     if (page === 'login' && !signedIn) return <SignIn />;
     return (
       <Loaded from={load}>{() => {
         if (signedIn && load.loading && !me) return <p className="quiet" role="status">{t('loading')}</p>;
         if (signedIn && !me) return <p className="notice bad" role="alert">{t('noAccount')}</p>;
-        if (page === 'login') return <Home kingdom={kingdom} />;
+        if (page === 'login') return home;
         if (!me) return <SignIn />;
         if (!open) return <p className="notice bad" role="alert">{t('notFound')}</p>;
-        if (page === 'players') return argument ? <Player id={Number(argument)} canWrite={writes} /> : <Players />;
-        if (page === 'sync') return <Sync canStart={writes} />;
+        if (page === 'players') return argument ? <Player id={Number(argument)} canWrite={writes('players')} /> : <Players />;
+        if (page === 'sync') return <Sync canStart={writes('players')} />;
         if (page === 'accounts') return <Accounts me={me} kingdom={kingdom} />;
         if (page === 'alliances') return <Alliances kingdom={kingdom} reload={reload} />;
         if (page === 'modules') return <Modules kingdom={kingdom} reload={reload} />;

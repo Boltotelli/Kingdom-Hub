@@ -1,33 +1,11 @@
 -- Who may read and change what. Everything is rolled back.
 begin;
-create function pg_temp.act(p_name text) returns void language plpgsql as $$
-begin
-  reset role;
-  perform set_config('request.uid', coalesce((select user_id::text from public.accounts where username = p_name), ''), true);
-  if p_name = 'anon' then set local role anon; else set local role authenticated; end if;
-end $$;
-create function pg_temp.fails(p_sql text, p_message text) returns void language plpgsql as $$
-begin
-  execute p_sql;
-  raise exception 'expected failure (%): %', p_message, p_sql;
-exception when others then
-  if sqlerrm not like '%' || p_message || '%' or sqlerrm like 'expected failure%' then raise; end if;
-end $$;
-grant execute on all functions in schema pg_temp to anon, authenticated;
-
 insert into public.kingdoms (id) values (1044);
 insert into public.kingdom_modules values (1044, 'players', true);
 insert into public.alliances (kingdom_id, tag, name) values (1044, 'NRW', 'Other');
 insert into public.players (id, kingdom_id, name, alliance_tag, observed_at) values
   (1, 1129, 'Anna', 'BDB', now()), (2, 1044, 'Ben', 'NRW', now());
 
-create function pg_temp.person(p_name text, p_role public.account_role, p_kingdom int, p_tag text) returns void language plpgsql as $$
-declare u uuid;
-begin
-  insert into auth.users (email) values (p_name) returning id into u;
-  insert into public.accounts (user_id, username, role, kingdom_id, alliance_id)
-  values (u, p_name, p_role, p_kingdom, (select id from public.alliances where tag = p_tag and kingdom_id = p_kingdom));
-end $$;
 select pg_temp.person('root', 'super_admin', null, null), pg_temp.person('king', 'kingdom_admin', 1129, null),
   pg_temp.person('bdb-admin', 'alliance_admin', 1129, 'BDB'), pg_temp.person('ger-admin', 'alliance_admin', 1129, 'GER'),
   pg_temp.person('bdb-reader', 'member', 1129, 'BDB'), pg_temp.person('other-king', 'kingdom_admin', 1044, null);

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loginEmail, passwordProblem, USERNAME } from '../src/lib/credentials.ts';
 import { toCsv } from '../src/lib/csv.ts';
-import { parseAllianceList, parseRoster } from '../src/lib/mightpulse.ts';
+import { parseAllianceList, parseRoster, parsePlayerKingdom, parseTransferWindow } from '../src/lib/mightpulse.ts';
 import { activity, townCenter } from '../src/lib/players.ts';
 
 const roster = (over: object = {}, member: object = {}) => ({
@@ -49,4 +49,15 @@ test('activity', () => {
   assert.equal(activity(player('2026-10-01T00:00:00Z', '2026-12-20T00:00:00+00:00'), now), 'active');
   assert.equal(activity(player('2026-10-01T00:00:00Z', null), now), 'inactive');
   assert.deepEqual([null, 12, 32, 35, 44].map(townCenter), ['–', '12', '30', 'TG1', 'TG2']);
+});
+
+test('the transfer window and the kingdom of a player', () => {
+  const event = { id: '2027-01-03', start: 1798934400, invites: 1799193600, opens: 1799366400, end: 1799539200, confirmed: true };
+  assert.equal(parseTransferWindow({ event })?.opens_at, '2027-01-08T00:00:00.000Z');
+  assert.equal(parseTransferWindow({ event: { ...event, confirmed: false } }), null);
+  assert.throws(() => parseTransferWindow({}));
+  assert.deepEqual(parsePlayerKingdom({ governor_id: '7', player: { kid: 1304, detail_updated_at: 1798934400.5 } }, 7),
+    { id: 7, kingdom_id: 1304, observed_at: '2027-01-03T00:00:00.500Z' });
+  assert.throws(() => parsePlayerKingdom({ player: { fid: 8, kid: 1304 } }, 7));
+  assert.throws(() => parsePlayerKingdom({ player: { kid: 1304 } }, 7));
 });
